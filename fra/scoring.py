@@ -291,7 +291,10 @@ def window(f, lab, mask, name, t_from=None, now=None, strict=False):
 
 
 def iso(t):
-    return None if t is None or pd.isna(t) else pd.Timestamp(t).tz_convert("UTC").isoformat()
+    if t is None or pd.isna(t):
+        return None
+    t = pd.Timestamp(t)  # numpy datetime64 values (e.g. from .values of a UTC column) come back tz-naive, in UTC
+    return (t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC")).isoformat()
 
 
 # ---------------------------------------------------------------- variants: champion vs challengers
