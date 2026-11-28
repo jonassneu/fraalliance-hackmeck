@@ -419,7 +419,7 @@ const designProbe = () => {
         if (!m || R(m).top > y + 1 || (R(m).bottom - y) / z < 2.5) { out.push('an accuracy gridline has no tick mark through the baseline'); break; }
         if (!l || R(l).top < R(m).bottom - 2 * z) { out.push('an accuracy tick value is not directly under its tick mark'); break; } } } }
     // desktop: the accuracy rows get the card's height: 19 px or more each, the stat tiles <= 12 px under the axis values
-    if (W >= 900) { const db = document.getElementById('db'), st = document.querySelector('.rec .accst'), rules = [...document.querySelectorAll('.db line.dbrule')].map(l => R(l).top).sort((a, b) => a - b), tk = [...document.querySelectorAll('.db text.tk')].filter(vis);
+    if (W >= 900) { const db = document.getElementById('db'), st = document.querySelector('.rec .accst:not(.lvst)'), rules = [...document.querySelectorAll('.db line.dbrule')].map(l => R(l).top).sort((a, b) => a - b), tk = [...document.querySelectorAll('.db text.tk')].filter(vis);
       if (vis(db) && vis(st) && tk.length) { const g = (R(st).top - Math.max(...tk.map(t => R(t).bottom))) / z; if (g > 12.5) out.push(`the accuracy tiles sit ${Math.round(g)} px under the axis values (> 12: the space belongs to the rows)`); if (g < 3.5) out.push(`the accuracy tiles sit ${Math.round(g)} px under the axis values (< 4)`);
         for (let i = 1; i < rules.length; i++) if ((rules[i] - rules[i - 1]) / z < 18.5) { out.push(`an accuracy row is ${Math.round((rules[i] - rules[i - 1]) / z)} px tall (< 19)`); break; } } }
     // the 48 h card's micro-labels (chance scale, headwind scale, limit) at 13 px in the accuracy axis's grey
@@ -646,7 +646,7 @@ const designProbe = () => {
     if (document.getElementById('app') && W >= 640 && window.__fra) { const k = document.getElementById('mapkey'), rl = document.querySelector('.rail'); if (vis(k) && rl && !rl.contains(k) && (Math.abs(R(k).left - R(rl).left) > 1.5 || Math.abs(R(k).right - R(rl).right) > 1.5)) out.push(`the map key spans x=${Math.round(R(k).left)}-${Math.round(R(k).right)}, the info card x=${Math.round(R(rl).left)}-${Math.round(R(rl).right)}`); }
     // one name for the accuracy figure: the 3D card's row says "Hours correct", as the dashboard's label does
     { const r = [...document.querySelectorAll('#acc .kv > span')].find(vis); if (r && r.textContent.trim() !== 'Hours correct') out.push(`the 3D accuracy row is named "${r.textContent.trim()}" (the dashboard says "Hours correct")`);
-      const d = [document.getElementById('trust'), document.getElementById('trustph')].find(vis); if (d && !/^Hours correct\b/.test(d.textContent.trim())) out.push(`the dashboard's trust line "${d.textContent.trim().slice(0, 30)}" does not start "Hours correct"`); } /* round 11: the trust line (was the hero's accuracy label) */
+      const d = [document.getElementById('trust'), document.getElementById('trustph')].find(vis); if (d && !/^(Hours correct|Forecast right for)\b/.test(d.textContent.trim())) out.push(`the dashboard's trust line "${d.textContent.trim().slice(0, 30)}" does not start "Hours correct" (backtest) or "Forecast right for" (live record, per flight)`); } /* round 11: the trust line (was the hero's accuracy label) */
   }
   // round 11: the operator's view. The accuracy card in a detail view, the hero's Runway 18 block, no repeated facts in the
   // 48 h card, the switch line's timing and certainty, the headwind limit at its true scale, unambiguous map plates, page
@@ -693,7 +693,7 @@ const designProbe = () => {
       // wind figure for the next hour
       { const c = document.querySelector('.tlc'); if (c && /Wind (in 24|at \w{3} \d)/.test(c.innerText)) out.push('the 48 h card carries a wind line'); }
       // round 12: the trust line names our figure only; the official comparison lives in the accuracy detail view
-      { const tl = document.getElementById('trust'); if (vis(tl)) { const tx = tl.textContent.replace(/[ \t\n\r]+/g, ' ').trim(); if (!/^Hours correct \d+(–\d+)?\u202f%, \d+–\d+\u202fh ahead · how we measure$/.test(tx)) out.push(`the trust line reads "${tx}"`); }
+      { const tl = document.getElementById('trust'); if (vis(tl)) { const tx = tl.textContent.replace(/[ \t\n\r]+/g, ' ').trim(); if (!/^(Hours correct \d+(–\d+)?\u202f%, \d+–\d+\u202fh ahead|Forecast right for \d+\.\d\u202f% of flights, next 24\u202fh · live (since \d+ \w{3}|last \d+ days)) · how we measure$/.test(tx)) out.push(`the trust line reads "${tx}"`); }
         if (open && rc && !/official/i.test(rc.textContent)) out.push('the accuracy detail view does not compare with the official forecast'); }
       // the switch line: the instant as "Day D Mon, HH:MM"; under it the hours to go and the certainty
       if (typeof D !== 'undefined' && D.change && document.getElementById('subhead')?.textContent.includes('expected')) { const a = document.querySelector('#subhead .sh1'), b = document.querySelector('#subhead .sh2');

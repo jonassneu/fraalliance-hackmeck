@@ -155,6 +155,10 @@ or corrected labels are picked up:
 - per lead 1 / 6 / 24 / 48 h and over all 48 leads: accuracy, Brier, accuracy on hours where the direction changed,
   and the same-issue-time baselines: official rules (`rule_baseline_od` of the issued file), published prognosis
   (as of the issue hour) and persistence;
+- per flight (`flights` per window, `*_flights` per lead): the same scored rows weighted by the radar movements in
+  the valid hour, for 1-24 h, 25-48 h and 1-48 h ahead, forecast and baselines alike. A flight counts once per
+  forecast that covered its hour; hours without traffic carry no weight. The dashboard's line under the outlook and
+  its accuracy detail view quote the 30-day window of this block (flights right in the next 24 h);
 - RWY 18: accuracy, Brier, closure hours and how many were flagged at P(open) < 0.8, false alarms;
 - next change: hit within +-3 h of an actual change lasting >= 2 h (the `fra.changetime` definitions);
 - variants: each pair champion vs challenger on the issue hours both issued, per lead and pooled, paired differences

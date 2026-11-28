@@ -20,6 +20,15 @@ scenario P(west) >= 0.5, falling back to persistence where it has no block, like
 persistence (the flown OD at issue). Next-change events use the fra.changetime definitions: an actual change must
 last >= 2 flown hours, a predicted change is a hit within +-3 h.
 
+Flights (per window `flights`, the dashboard's headline; per lead `acc_flights` / `rule_flights` / `prog_flights` /
+`pers_flights` in `od`): the same scored rows, each
+weighted by the radar movements (west + east of data/inaa_counts.csv, the counts behind the labels) in its valid hour.
+So a flight counts once per forecast that covered its hour, and hours without traffic (night ban: the label is only
+the evening direction carried forward) carry no weight; a bridged hour with 1-3 movements carries just those. Groups
+by hours ahead: "1-24" (the headline), "25-48" and "1-48" (FLIGHT_HORIZONS), each with the forecast and the three
+baselines weighted the same way, plus the plain share of hours (`acc_hours`). This only adds a second yardstick to
+live_record.json; every existing key and the variant comparison (live_record_variants.json) are computed as before.
+
 Coverage: per window, the hours for which no forecast was issued (job not running, e.g. no user session without
 systemd lingering, or a failed issue step); they are never backfilled, so they stay holes in the record.
 Current-OD check: the issued od_now comes from the radar as published at issue time. Forecasts issued with the code of
@@ -79,6 +88,10 @@ HOLDOUT_WINDOWS = {"holdout_4w": pd.Timestamp("2026-11-28T23:00", tz="UTC"),
 ROLLING_DAYS = 30
 BLOCK_DAYS = 3              # bootstrap blocks of the variant comparison (pre-registration amendment, 31 Oct 2026)
 SENS_BLOCK_DAYS = (1, 3, 7)  # pooled Brier difference repeated with these block lengths
+FLIGHT_HORIZONS = {"1-24": (1, 24), "25-48": (25, 48), "1-48": (1, 48)}   # hours ahead, inclusive ("1-24" = headline)
+FLIGHTS_DEFINITION = ("share of flights whose direction was forecast right: every scored forecast hour weighted by "
+                      "the radar movements in that hour, so a flight counts once per forecast that covered its hour "
+                      "and hours without traffic carry no weight; groups = hours ahead")
 TOL_H, ACTUAL_MIN_RUN = 3, 2  # as in fra.changetime
 BINS = np.linspace(0, 1, 11)
 
@@ -171,11 +184,41 @@ def od_metrics(d):
         return dict(n=0)
     y25 = (d["y"] == 25).astype(float)
     ch = d["y"] != d["od_now"]
-    return dict(n=int(len(d)), acc=r4((d["od_pred"] == d["y"]).mean()), brier=r4(((d["p_od25"] - y25) ** 2).mean()),
-                rule=r4((d["rule_baseline_od"] == d["y"]).mean()), prog=r4((d["prog_od"] == d["y"]).mean()),
-                pers=r4((d["od_now"] == d["y"]).mean()), prog_coverage=r4(d["prog_real"].mean()),
-                n_changed=int(ch.sum()), acc_changed=r4((d.loc[ch, "od_pred"] == d.loc[ch, "y"]).mean()) if ch.any() else None,
-                rule_changed=r4((d.loc[ch, "rule_baseline_od"] == d.loc[ch, "y"]).mean()) if ch.any() else None)
+    res = dict(n=int(len(d)), acc=r4((d["od_pred"] == d["y"]).mean()), brier=r4(((d["p_od25"] - y25) ** 2).mean()),
+               rule=r4((d["rule_baseline_od"] == d["y"]).mean()), prog=r4((d["prog_od"] == d["y"]).mean()),
+               pers=r4((d["od_now"] == d["y"]).mean()), prog_coverage=r4(d["prog_real"].mean()),
+               n_changed=int(ch.sum()), acc_changed=r4((d.loc[ch, "od_pred"] == d.loc[ch, "y"]).mean()) if ch.any() else None,
+               rule_changed=r4((d.loc[ch, "rule_baseline_od"] == d.loc[ch, "y"]).mean()) if ch.any() else None)
+    if "moves" in d:   # the same rows weighted by the flights in the valid hour (see flight_metrics)
+        res.update(acc_flights=_weighted(d["od_pred"] == d["y"], d["moves"]),
+                   rule_flights=_weighted(d["rule_baseline_od"] == d["y"], d["moves"]),
+                   prog_flights=_weighted(d["prog_od"] == d["y"], d["moves"]),
+                   pers_flights=_weighted(d["od_now"] == d["y"], d["moves"]))
+    return res
+
+
+def _weighted(ok, weight):
+    """Mean of the boolean `ok` weighted by `weight` (None without any weight)."""
+    wt = np.nan_to_num(np.asarray(weight, dtype=float))
+    return r4(float((np.asarray(ok, dtype=float) * wt).sum() / wt.sum())) if wt.sum() > 0 else None
+
+
+def flight_metrics(d):
+    """d: scored rows with `moves` = radar movements in the valid hour. Per FLIGHT_HORIZONS group: the share of
+    flights whose direction was right, for the forecast and the baselines (same weights), and the plain share of
+    hours of the same rows (`acc_hours`). n = scored rows, n_flights = sum of the weights."""
+    out = {}
+    for name, (a, b) in FLIGHT_HORIZONS.items():
+        g = d[d["lead_h"].between(a, b)] if len(d) else d
+        wt = np.nan_to_num(g["moves"].to_numpy(dtype=float)) if len(g) else np.zeros(0)
+        if not len(g) or wt.sum() <= 0:
+            out[name] = dict(n=int(len(g)), n_flights=0)
+            continue
+        out[name] = dict(n=int(len(g)), n_flights=int(round(wt.sum())), acc=_weighted(g["od_pred"] == g["y"], wt),
+                         rule=_weighted(g["rule_baseline_od"] == g["y"], wt), prog=_weighted(g["prog_od"] == g["y"], wt),
+                         pers=_weighted(g["od_now"] == g["y"], wt), acc_hours=r4((g["od_pred"] == g["y"]).mean()),
+                         prog_coverage=r4(g["prog_real"].mean()))
+    return out
 
 
 def rwy18_metrics(d):
@@ -280,6 +323,8 @@ def window(f, lab, mask, name, t_from=None, now=None, strict=False):
                od_now_vs_source_hour=od_now_check(w, lab, 2),
                od={str(L): od_metrics(d[d["lead_h"] == L]) for L in LEADS})
     res["od"]["all"] = od_metrics(d)
+    if "moves" in d:
+        res["flights"] = flight_metrics(d)
     try:
         res["truth"] = truth_stats(w["valid_utc"])
     except Exception as ex:
@@ -581,12 +626,15 @@ def compute(now=None):
     now = now or pd.Timestamp.now("UTC")
     f = load_issued()
     base = dict(generated=iso(now), holdout_from=iso(HOLDOUT_FROM), rolling_days=ROLLING_DAYS, leads=list(LEADS),
-                definition="forecasts issued live each hour by fra.archive, scored against flown OD (INAA radar)")
+                definition="forecasts issued live each hour by fra.archive, scored against flown OD (INAA radar)",
+                flights_definition=FLIGHTS_DEFINITION, flight_horizons={k: list(v) for k, v in FLIGHT_HORIZONS.items()})
     if f.empty:
         return dict(base, status="collecting", start=None, n_forecasts=0, windows={})
     lab = load_labels()
     f["y"] = lab["od"].reindex(f["valid_utc"]).values
     f["y18"] = lab["rwy18_open"].reindex(f["valid_utc"]).values
+    c = load_counts_cached()   # flight weights: the movements behind the label of the valid hour (0 if not fetched)
+    f["moves"] = (c["west"] + c["east"]).reindex(f["valid_utc"]).fillna(0).to_numpy(dtype=float)
     pg = published_prognosis(pd.DatetimeIndex(f["issue_utc"].unique()))
     if pg is not None:
         f = f.merge(pg, on=["issue_utc", "lead_h"], how="left")

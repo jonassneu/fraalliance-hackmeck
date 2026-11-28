@@ -82,6 +82,8 @@ Details in the [model card](MODEL_CARD.md).
 
 Since 31 Oct 2026 every forecast is archived before the outcome exists and scored about 3 h after the hour is flown. Forecasts from 1 Nov 2026 form a locked holdout, set out in advance in the [pre-registration](experiments/integration/preregistration.json). Four other versions, the hackathon model among them, run alongside. First verdict on 1 Dec 2026.
 
+The dashboard quotes the live record per flight: the share of flights in the next 24 h whose direction was forecast right, next to the same figure for the official forecast. Each flight counts once per forecast that covered its hour, so hours without traffic carry no weight.
+
 ## How it works
 
 - **Labels.** The flown direction comes from radar tracks: aircraft below 3,000 ft near the field heading about 250° (OD 25) or 070° (OD 07).

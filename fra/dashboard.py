@@ -11,8 +11,9 @@ Self-contained page (inline CSS + JS, data as JSON); times are rendered client-s
 offline.
 
 Live operation (ops/README.md): fra.archive issues a forecast every hour into data/archive/issued/ and rebuilds the
-site from it; a strip below the summary shows the alerts (fra.alerts) and the live record of those hourly forecasts
-(fra.scoring), refreshed from site/alerts.json and site/live_record.json when served over http. For issued forecasts
+site from it; a strip below the summary shows the alerts (fra.alerts), and the line under the outlook plus the
+accuracy detail view quote the live record of those hourly forecasts (fra.scoring: flights in the next 24 h with the
+direction forecast right), refreshed from site/alerts.json and site/live_record.json when served over http. For issued forecasts
 the published prognosis and the wind come from what fra.archive retrieved at the issue hour.
 """
 
@@ -304,15 +305,16 @@ def alerts_for(path):
 
 
 def live_record():
-    """Compact live record for the panel (fra.scoring -> data/archive/live_record.json); 'collecting' until the
-    first issued forecasts can be scored."""
+    """Compact live record for the page (fra.scoring -> data/archive/live_record.json): the line under the outlook
+    and the accuracy detail view quote `flights` (flights in the next 24 h / 25-48 h with the direction forecast
+    right); 'collecting' until the first issued forecasts can be scored."""
     try:
         rec = json.loads(LIVE_RECORD.read_text())
     except Exception:
         first = sorted(ISSUED.glob("forecast_*.csv"))
         start = pd.to_datetime(first[0].stem[9:], format="%Y%m%dT%H", utc=True) if first else None
         return dict(status="collecting", start=iso(start), windows={})
-    keys = ("name", "n_issues", "n_scored_issues", "first_issue", "last_issue", "od", "switch", "coverage")
+    keys = ("name", "n_issues", "n_scored_issues", "first_issue", "last_issue", "od", "switch", "coverage", "flights")
     return dict({k: rec.get(k) for k in ("status", "start", "labels_until", "n_forecasts", "generated", "rolling_days",
                                          "holdout_from")},
                 windows={k: {kk: w.get(kk) for kk in keys} for k, w in rec.get("windows", {}).items()})
@@ -1760,6 +1762,18 @@ main,.lede,.pfoot{max-width:1360px;margin-left:auto;margin-right:auto;box-sizing
 @media (max-width:479px){
   .r18h .r18d{width:9px;height:9px;border-width:2px;margin:0 6px 0 0;vertical-align:0}
 }
+/* the accuracy detail view with a live record: its section first (flights right in the next 24 h and 25-48 h ahead,
+   each over the official forecast's figure), then the backtest under its own label; the plot keeps its 133 px */
+.rec .lvh{display:flex;align-items:baseline;gap:8px;min-width:0;margin:4px 0 0;font-size:13px;line-height:20px;font-weight:600;color:var(--ink);white-space:nowrap;cursor:help;flex:none}
+.rec .lvh small{min-width:0;font-size:13px;font-weight:400;color:var(--ink2);overflow:hidden;text-overflow:ellipsis}
+.rec .lvh.bt{margin-top:12px;padding-top:8px;border-top:1px solid var(--line);cursor:default}
+.rec .accst.accst.lvst{margin-top:4px;padding-top:0;border-top:0;cursor:help;flex:none}
+@media (min-width:900px){
+  .recdlg .rec.live{height:auto}
+  .recdlg .rec.live .db{flex:none;height:133px}
+  .recdlg .rec.rec.live{padding-bottom:18px!important} /* content-sized: the bottom padding to the last text equals the top padding to the title */
+}
+@media (max-width:479px){ .rec .lvh{flex-wrap:wrap;white-space:normal;column-gap:8px} .rec .lvh small{overflow:visible} }
 """
 
 
@@ -1975,18 +1989,45 @@ addEventListener('keydown', e => { const d = $('recdlg'); if (e.key === 'Escape'
 function openRec() { // the accuracy detail view: drawn when it opens (a closed dialog has no size to lay out in)
   const d = $('recdlg'); if (!d) return; if (!d.open) d.showModal(); renderRecord(); $('rec').querySelector('.recx')?.focus({ preventScroll: true });
 }
-function renderProof(R, hasP, per) { // one quiet line under the outlook: hours right over all lead times and a link to the detail view (which compares with the official forecast)
+// the live record's headline (fra.scoring `flights`): the share of flights whose direction was forecast right, for the
+// next 24 h and for 25-48 h ahead, over the forecasts issued live in the last 30 days; null until enough are scored
+const FLT_HOW = 'Every hourly forecast is stored before the outcome is known, then scored against the direction actually flown (radar, about 3\u202fh later). Each flight counts once per forecast that covered its hour; hours without traffic carry no weight.';
+function liveFlights() {
+  const L = D.live || {}, w = (L.windows || {})['30d'], F = w && w.flights, has = x => x && x.n_flights > 0 && x.acc !== null && x.acc !== undefined;
+  if (!F || !has(F['1-24']) || !(w.n_scored_issues >= 24)) return null;
+  const old = Date.now() - Date.parse(L.start) > (L.rolling_days || 30) * 864e5;
+  return { L, w, a: F['1-24'], b: has(F['25-48']) ? F['25-48'] : null, span: old ? `last ${L.rolling_days || 30} days` : `since ${fmt({ day: 'numeric', month: 'short' }).format(new Date(L.start))}` };
+}
+function renderProof(R, hasP, per) { // one quiet line under the outlook: flights right in the next 24 h on the live record (the backtest's hours right until that exists) and a link to the detail view (which compares with the official forecast)
   const el = $('trust'); if (!el) return;
-  if (!R.length) { el.innerHTML = ''; if ($('trustph')) $('trustph').innerHTML = ''; return; }
-  const p = v => Math.round(v * 100), rng = a => { const lo = Math.min(...a), hi = Math.max(...a); return lo === hi ? `${lo}` : `${lo}–${hi}`; };
-  const L = R.map(r => r.lead);
-  el.innerHTML = `<span class="nw">Hours correct ${rng(R.map(r => p(r.acc)))}\u202f%,</span> <span class="nw">${Math.min(...L)}–${Math.max(...L)}\u202fh ahead</span>` // the official comparison is in the detail view
-    + ` · <a class="beat" href="#rec" aria-haspopup="dialog"><span class="u">how we measure</span>${arr(7)}</a>`;
-  if ($('trustph')) $('trustph').innerHTML = el.innerHTML; // phones: the same line as a footnote under the cards (the first screen keeps the chart)
+  const lf = liveFlights(), how = ` · <a class="beat" href="#rec" aria-haspopup="dialog"><span class="u">how we measure</span>${arr(7)}</a>`;
+  if (lf) {
+    el.innerHTML = `<span class="nw">Forecast right for ${pc1(lf.a.acc)} of flights,</span> <span class="nw">next 24\u202fh</span> · <span class="nw">live ${lf.span}</span>` + how;
+    el.title = FLT_HOW + (lf.a.prog !== null && lf.a.prog !== undefined ? ` The official forecast, same flights: ${pc1(lf.a.prog)}.` : '');
+  } else if (!R.length) { el.innerHTML = ''; el.removeAttribute('title');
+  } else {
+    const p = v => Math.round(v * 100), rng = a => { const lo = Math.min(...a), hi = Math.max(...a); return lo === hi ? `${lo}` : `${lo}–${hi}`; };
+    const L = R.map(r => r.lead);
+    el.innerHTML = `<span class="nw">Hours correct ${rng(R.map(r => p(r.acc)))}\u202f%,</span> <span class="nw">${Math.min(...L)}–${Math.max(...L)}\u202fh ahead</span>` + how; // the official comparison is in the detail view
+    el.removeAttribute('title');
+  }
+  if ($('trustph')) { $('trustph').innerHTML = el.innerHTML; $('trustph').title = el.title; } // phones: the same line as a footnote under the cards (the first screen keeps the chart)
+}
+function liveBlock(per, bt = true) { // the detail view's first section: the live record per flight, ours next to the official forecast; the per-lead detail in its tooltip (bt: the backtest follows under its own label)
+  const lf = liveFlights(); if (!lf) return '';
+  const { L, w, a, b } = lf, od = w.od || {}, miss = (w.coverage || {}).missing || 0, ok = v => v !== null && v !== undefined;
+  const leads = ['1', '6', '24', '48'].filter(k => od[k] && od[k].n && ok(od[k].acc_flights));
+  const tip = esc(`Live ${lf.span}: ${w.n_scored_issues} hourly forecasts scored. ${miss ? `${miss} hours had no forecast. ` : ''}${FLT_HOW}`
+    + ' Where no official forecast was published for an hour, \u201cno change\u201d stands in for it.'
+    + (leads.length ? '\nFlights right by hours ahead:\n' + leads.map(k => `${k}\u202fh: ${pc1(od[k].acc_flights)} (official forecast ${pc1(od[k].prog_flights)}, wind rule ${pc1(od[k].rule_flights)}); hours right ${pc1(od[k].acc)}`).join('\n') : ''));
+  const cell = (x, cap) => `<div><dd>${pc1(x.acc)}</dd><dt><span class="nw">of flights right,</span> <span class="nw">${cap}</span></dt>${ok(x.prog) ? `<dt class="ofl">official: <b class="of">${pc1(x.prog)}</b></dt>` : ''}</div>`;
+  return `<div class="lvh" title="${tip}">Live ${lf.span}<small>${w.n_scored_issues} forecasts, scored per flight</small></div>`
+    + `<dl class="accst lvst" title="${tip}">${cell(a, 'next 24\u202fh')}${b ? cell(b, '25–48\u202fh ahead') : ''}</dl>`
+    + (bt ? `<div class="lvh bt">Tested${per ? ` on ${per}` : ' before going live'}<small>hours correct by lead time</small></div>` : ''); // the footer names and explains the backtest, once
 }
 function renderRecord() { // walk-forward backtest of the official forecast: hours right per lead time, next to the official forecast (INAA)
   const Q = D.quality || {}, R = (Q.od25 || []).filter(r => r.acc !== null && r.acc !== undefined), el = $('rec');
-  if (!R.length) { el.innerHTML = '<div class="lbl">How reliable is this?</div><div class="quiet">No backtest available.</div>'; renderProof(R, false, ''); return; }
+  if (!R.length) { const lv0 = liveBlock('', false); el.classList.toggle('live', !!lv0); el.innerHTML = '<div class="lbl">How reliable is this?</div>' + lv0 + '<div class="quiet">No backtest available.</div>'; renderProof(R, false, ''); return; }
   const p = v => Math.round(v * 100), r24 = R.find(r => r.lead === 24) || R[R.length - 1], hasP = R.every(r => r.prog !== null && r.prog !== undefined);
   const beats = hasP && R.every(r => r.acc > r.prog), ti = Q.test_info, S = Q.switch;
   const a = ti && new Date(ti.start), b = ti && new Date(a.getTime() + ti.days * 864e5);
@@ -1994,8 +2035,10 @@ function renderRecord() { // walk-forward backtest of the official forecast: hou
   const NB = ' ', er = v => (1 - v) * 100, fewer = r => Math.round((1 - er(r.acc) / er(r.prog)) * 100), sw = S && S.model && S.prog;
   const mon = per.replace(/ \d{4}$/, '');
   const beatsR = hasP && R.every(r => r.acc > r.prog);
-  el.innerHTML = `<div class="acchd"><div class="lbl">How reliable is this?<small>hours correct by lead time</small></div>${hasP ? '<span class="acck"><span class="k"><i class="km"></i>ours</span><span class="k"><i class="ko"></i>official</span></span>' : ''}<button class="recx" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>`
+  const lv = liveBlock(per.replace(/\u00a0\d{4}$/, '')); el.classList.toggle('live', !!lv); // with a live record: its section first, then the backtest under its own label
+  el.innerHTML = `<div class="acchd"><div class="lbl">How reliable is this?${lv ? '' : '<small>hours correct by lead time</small>'}</div>${hasP ? '<span class="acck"><span class="k"><i class="km"></i>ours</span><span class="k"><i class="ko"></i>official</span></span>' : ''}<button class="recx" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>`
     + (hasP && beatsR ? '' : '')
+    + lv
     + `<div class="db" id="db"></div>`
     + (sw ? `<dl class="accst" title="Backtest over ${ti ? Math.round(ti.days / 30.4) : ''} months (${mon})"><div><dd>${S.model.fa}</dd><dt><span class="nw">false switch alarms</span> <span class="nw">in ${ti ? Math.round(ti.days / 30.4) : ''}${NB}months</span></dt><dt class="ofl">official: <b class="of">${S.prog.fa}</b> alarms</dt></div>`
       + `<div><dd>${p(S.model.hit)}${NB}%</dd><dt title="A real switch counts as caught when the forecast puts it within 3 hours of when it actually happened (fra/scoring.py)"><span class="nw">of switches predicted</span> <span class="nw">within ±3${NB}h</span></dt><dt class="ofl">official: <b class="of">${p(S.prog.hit)}${NB}%</b></dt></div></dl>` : ''); // per cell: the number, one caption, the official line
@@ -2062,29 +2105,7 @@ function renderAlerts() {
     return `<div class="al ${a.level}" title="${esc(a.text)}"><i></i><b>${title}</b><span>${when}</span></div>`;
   }).join('') : '<div class="al ok"><i></i><b>No alerts</b><span>No direction change expected within 12\u202fh, and Runway 18 stays usable over the next 24\u202fh</span></div>';
 }
-function renderLiveRecord() {
-  if (!$('lrec')) return; // panel removed from the page
-  const L = D.live || {}, w = (L.windows || {})['30d'], od = (w && w.od) || {};
-  const leads = ['1', '6', '24', '48'].filter(k => od[k] && od[k].n);
-  const since = L.start ? `${dayf(L.start)}, ${hm(L.start)}` : null;
-  // the live record is the independent test: forecasts issued before the outcome exists; issue times from
-  // holdout_from (1 Nov 2026 00 UTC) form the locked holdout that decides between the model variants
-  const ho = (L.windows || {}).holdout, hoN = (ho && ho.n_scored_issues) || 0;
-  const tipL = esc('We archive every hourly forecast before the outcome is known, then score it against the direction actually flown, which radar shows about 3\u202fh later.'
-    + (L.holdout_from ? ` Forecasts issued from ${dayf(L.holdout_from)} ${hm(L.holdout_from)} ${tz === 'UTC' ? 'UTC' : 'local time'} on form the locked holdout, the independent test of the model.` : ''));
-  if (!leads.length) {
-    $('lrec').innerHTML = `<div class="lh" title="${tipL}">Live record</div>`
-      + `<div class="lq" title="${tipL}">${since ? `Collecting since ${since}` : 'Collecting from the first live forecast'}. The first scores arrive about 3\u202fh after each forecast hour.</div>`;
-    return;
-  }
-  const old = Date.now() - Date.parse(L.start) > (L.rolling_days || 30) * 864e5;
-  const miss = (w.coverage || {}).missing || 0;
-  const tipN = esc(`${w.n_scored_issues} forecasts scored ${old ? `over the last ${L.rolling_days || 30} days` : `since ${dayf(L.start)}`}${hoN ? `, ${hoN} of them in the holdout` : ''}. ${miss ? `${miss} hours had no forecast. ` : ''}`) + tipL;
-  $('lrec').innerHTML = `<div class="lh" title="${tipN}">Live record</div>`
-    + `<table><thead><tr><th>Ahead</th><th>Right</th><th title="The official rules, scored the same way">Rules</th></tr></thead><tbody>`
-    + leads.map(k => `<tr title="${k}\u202fh ahead, ${od[k].n} hours scored. For comparison, the official rules scored ${pc1(od[k].rule)}, the published prognosis ${pc1(od[k].prog)} and no change ${pc1(od[k].pers)}."><td>${k}\u202fh</td><td class="v">${pc1(od[k].acc)}</td><td>${pc1(od[k].rule)}</td></tr>`).join('')
-    + '</tbody></table>';
-}
+function renderLiveRecord() { renderRecord(); } // the live record feeds the trust line and the detail view's first section
 async function pollOps() { // alerts.json (fra.alerts) and live_record.json (fra.scoring) are refreshed every hour
   const get = async f => { try { const r = await fetch(f, { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
   const [a, l] = await Promise.all([get('alerts.json'), get('live_record.json')]);
@@ -2708,7 +2729,7 @@ function renderMap() {
 
 function renderAll() {
   press($('tz'), $('tz').querySelector(`[data-v=${tz === 'UTC' ? 'utc' : 'local'}]`));
-  renderUpdated(); renderRecord(); renderChange(); renderTimeline(); renderOD(); renderR18(); renderMap(); renderAlerts(); renderLiveRecord();
+  renderUpdated(); renderRecord(); renderChange(); renderTimeline(); renderOD(); renderR18(); renderMap(); renderAlerts();
 }
 function zoom() { return parseFloat(document.body.style.zoom) || 1; }
 const NARROW = matchMedia('(max-width: 899px)');
@@ -2937,7 +2958,7 @@ __BAR__
 <footer class="pfoot"><span>__FOOTER_LINES__</span>
   <button class="btn" id="rzreset" hidden title="Back to the default layout">Reset</button>
   <button class="btn" id="rzbtn" aria-pressed="false" title="Rearrange the panels: drag a panel to move it, or its corner to resize it. Esc when done."><span>Edit layout</span></button></footer>
-<div class="howpop" id="howpop" hidden>Our forecast blends two models trained on the directions actually flown at Frankfurt over the last 120 days; one of them runs 200 wind scenarios around the ECMWF and ICON forecasts. Calibrated out of sample and tested hour by hour on Jun to Oct 2026. INAA is the official operating-direction forecast published by the Umwelthaus. The live record since 1 Nov is only a few days long, too short to judge yet.</div>
+<div class="howpop" id="howpop" hidden>Our forecast blends two models trained on the directions actually flown at Frankfurt over the last 120 days; one of them runs 200 wind scenarios around the ECMWF and ICON forecasts. Calibrated out of sample and tested hour by hour on Jun to Oct 2026. INAA is the official operating-direction forecast published by the Umwelthaus. The live record scores every hourly forecast issued since 1 Nov 2026 against the direction actually flown, counted per flight. Its first four weeks fell in an unusually easterly November (two thirds of the hours flown East), so read it next to the backtest.</div>
 <script type="application/json" id="data">__DATA__</script>
 <script>const ICON = __ICONS__, T = __COPY__, ST = __STYLE__;
 __JS__</script>
