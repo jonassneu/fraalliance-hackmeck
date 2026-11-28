@@ -440,7 +440,8 @@ def obs_path(obs, start_hour, H=49, channels=CHANNELS):
 def assemble_paths(obs, start_hour, future, H=49, channels=CHANNELS, valid=None, hold_last=True, obs_until=None):
     """Wind paths for `rollout` from simulated futures [N, L, C] (channels in `channels` order).
     Wind hours <= obs_until (default start_hour) come from the observations (known at issue time: with a rollout
-    started before the issue, obs_until = the issue time); later hours from `future`:
+    started before the issue, obs_until = the issue time; a rollout that starts at the first hour after the issue,
+    i.e. with the flown OD of the issue hour itself, has obs_until = start_hour - 1 h); later hours from `future`:
     future[:, j] is wind hour `valid[j]` if given (e.g. Part B Paths.valid), else obs_until + 1 + j.
     hold_last: hours after the last simulated one (Part B stops at lead 48, the look-ahead windows of the last steps
     reach lead 54) repeat the last simulated hour; otherwise they stay NaN."""
@@ -450,8 +451,8 @@ def assemble_paths(obs, start_hour, future, H=49, channels=CHANNELS, valid=None,
     N, L = future.shape[:2]
     n_obs = 0 if obs_until is None else int((pd.Timestamp(obs_until) - pd.Timestamp(start_hour))
                                             // pd.Timedelta(hours=1))
-    if n_obs < 0:
-        raise ValueError("obs_until before start_hour")
+    if n_obs < -1:
+        raise ValueError("obs_until more than 1 h before start_hour")
     last_obs = PAST + n_obs                     # path index of the last observed wind hour
     W = np.repeat(obs_path(obs, start_hour, H, channels), N, axis=0)
     W[:, last_obs + 1:] = np.nan

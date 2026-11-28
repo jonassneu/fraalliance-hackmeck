@@ -211,10 +211,13 @@ def _partb_params():
 
 # ---------------------------------------------------------------------------------------------- live entry
 
-def decision_forecast(issue, od_now, bundle=None, metar=None, frame=None, n_paths=None, params=None, live=None):
+def decision_forecast(issue, od_now, bundle=None, metar=None, frame=None, n_paths=None, params=None, live=None,
+                      lag_h=None):
     """Decision rollout for one issue time: dict of 48-lead arrays (rollout_many) + timing / input info.
     metar: IEM METAR frame covering the last hours (live: the fetch fra.predict made; None -> fetched / archive);
-    frame: forecast frame (None -> live single runs for a current issue, else the archive as of the issue)."""
+    frame: forecast frame (None -> live single runs for a current issue, else the archive as of the issue);
+    lag_h: which label hour od_now belongs to, issue - lag_h (None = fra.dataset.KNOWN_LAG_H, the official
+    forecast; 0 = the issue hour itself, fra.blendnow)."""
     from fra import fcerror as B
     t0 = time.time()
     issue = _utc(issue)
@@ -244,7 +247,7 @@ def decision_forecast(issue, od_now, bundle=None, metar=None, frame=None, n_path
     fut = np.stack([P.u, P.v, P.gust], -1)
     if not np.isfinite(fut[..., :2]).all():
         raise RuntimeError("Part B paths contain NaN (forecast frame incomplete)")
-    r = rollout_many(model, r18, [issue], [od_now], obs, [fut], [P.valid])
+    r = rollout_many(model, r18, [issue], [od_now], obs, [fut], [P.valid], lag_h=lag_h)
     r = {k: v[0] for k, v in r.items()}
     has_icon = "icon_wind_speed" in frame and bool(frame["icon_wind_speed"].iloc[1:43].notna().all())
     r["info"] = dict(n_paths=int(fut.shape[0]), ess=round(float(P.info.get("ess", np.nan)), 1),

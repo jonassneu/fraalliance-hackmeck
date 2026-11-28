@@ -1,0 +1,50 @@
+{
+ "issue_hours": 374,
+ "with_label": 339,
+ "fresh": 320,
+ "fresh_share": 0.944,
+ "not_fresh_reasons": {
+  "only N snapshots in the current hour (need 3)": 18,
+  "archive gap since the last radar hour with traffic": 1
+ },
+ "agreement_fresh": 1.0,
+ "official_state_same_hours": 0.9594,
+ "official_state_all_labelled": 0.9587,
+ "by_source": {
+  "carried-archive": {
+   "n": 19,
+   "agree": 1.0,
+   "official": 0.9474
+  },
+  "carried-radar": {
+   "n": 33,
+   "agree": 1.0,
+   "official": 1.0
+  },
+  "hour": {
+   "n": 19,
+   "agree": 1.0,
+   "official": 0.7895
+  },
+  "recent": {
+   "n": 249,
+   "agree": 1.0,
+   "official": 0.9679
+  }
+ },
+ "traffic_hours": {
+  "n": 270,
+  "agree": 1.0,
+  "official": 0.9519
+ },
+ "hours_where_official_state_is_stale": {
+  "n": 13,
+  "state_right": 13
+ },
+ "current_hour_decisive": {
+  "n": 268,
+  "rule": 1.0,
+  "hour_majority_only": 1.0
+ },
+ "disagreements": []
+}

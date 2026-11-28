@@ -42,6 +42,7 @@ Each folder has a README with the details, its scripts, and a `results/` folder 
 | [`logit25/`](logit25) | Does the logistic model gain from 2.5 years of training data? | No; the 120-day window stays. |
 | [`multimodel/`](multimodel) | Does a wind centre from nine weather models help? | The wind forecast gets 6 % better, the direction forecast does not (Brier −0.0001, not significant). Not adopted. |
 | [`replication/`](replication) | Does the blend's gain hold on data never used for design? | Yes: 446 days, Aug 2024 – Oct 2025, Brier 0.046 vs 0.052 for the logistic model alone. Per-lead weights and four decision-model variants did not help. |
+| [`nowstate/`](nowstate) | Does it help to know the direction flown right now instead of two hours ago? | Yes, in the first three hours: 96.1 → 97.2 % at leads 1–3 h on the long test, nothing beyond 12 h. Live aircraft positions give that state (320 of 320 checked hours right). Runs as shadow variant `blend-now`. |
 
 Each folder has a `REPORT.md` with method, numbers and the exact commands.
 

@@ -1,0 +1,20 @@
+{
+ "name": "blend-now",
+ "role": "challenger",
+ "runtime": "2026-11-29-now-r1",
+ "entry": "fra.blendnow:forecast",
+ "models": {
+  "model": "data/archive/models/blend-now/model.pkl",
+  "model_radar": "data/archive/models/blend-v2/model.pkl",
+  "decision": "data/archive/models/blend-v2/decision_model.pkl",
+  "library": "data/archive/models/blend-v2/library/MANIFEST.json"
+ },
+ "sha256": "62f6886e8fd0",
+ "models_sha256": {
+  "model_radar": "e67b55b9c6a7",
+  "decision": "a9e3f00f4209",
+  "library": "d38e3f72b613"
+ },
+ "timeout_s": 240,
+ "note": "exploratory: blend-v2 started from the direction flown in the issue hour itself (live aircraft positions, fra.nowstate) instead of the radar hour [t-2h, t-1h); logit refitted with that state (lag 0), same decision bundle and Part B library, Runway 18 as blend-v2; falls back to blend-v2 when the aircraft archive has a gap; pre-registered in experiments/integration/preregistration_now.json"
+}

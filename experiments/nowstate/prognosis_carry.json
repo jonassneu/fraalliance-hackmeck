@@ -1,0 +1,46 @@
+{
+ "holdout_issues_without_prognosis": 48,
+ "with_a_snapshot_in_the_last_6h": 48,
+ "scored_rows": 2035,
+ "mean_age_h": 2.9,
+ "logit_all_leads": {
+  "acc|carried": {
+   "est": 0.8688,
+   "lo": 0.7675,
+   "hi": 0.9672,
+   "p": null
+  },
+  "acc|issued": {
+   "est": 0.8609,
+   "lo": 0.7526,
+   "hi": 0.9678,
+   "p": null
+  },
+  "acc|carried - issued": {
+   "est": 0.0079,
+   "lo": -0.001,
+   "hi": 0.0191,
+   "p": 0.209
+  },
+  "brier|carried": {
+   "est": 0.0933,
+   "lo": 0.0243,
+   "hi": 0.1669,
+   "p": null
+  },
+  "brier|issued": {
+   "est": 0.1008,
+   "lo": 0.0253,
+   "hi": 0.1769,
+   "p": null
+  },
+  "brier|carried - issued": {
+   "est": -0.0075,
+   "lo": -0.0211,
+   "hi": 0.001,
+   "p": 0.14
+  }
+ },
+ "n_days": 9,
+ "note": "logit part only; in the blend the effect is halved (the decision model does not use the prognosis)"
+}

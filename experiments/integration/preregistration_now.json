@@ -1,0 +1,68 @@
+{
+ "written_utc": "2026-11-28T23:41:21+00:00",
+ "variant": "blend-now",
+ "role": "exploratory challenger (not part of the primary holdout comparison of preregistration.json)",
+ "what": "blend-v2 started from the direction flown in the issue hour [t, t+1h) instead of the radar hour [t-2h, t-1h): the state comes from live aircraft positions archived every 5 minutes (fra.nowstate, positions before t+28 min; the job runs at t+30 min). The logit is the production recipe refitted with that state (lag 0, labels until 2026-10-30); the decision bundle, the Part B library and the 0.5/0.5 weight are those of blend-v2, the rollout starts at label hour t+1. Runway 18 is blend-v2's, unchanged. When the aircraft archive does not cover the time since the last hour with traffic, the entry returns blend-v2 itself (flagged now_ok = False).",
+ "why": "the forecast's largest known handicap at short leads is the age of its flown state. Long test (2026-06-01 .. 2026-10-30, 3,635 issue hours, state = radar label of hour t): blend(lag 0) - blend(lag 2), leads 1-3 pooled: accuracy +0.0105 [+0.0064, +0.0151], Brier -0.0077 [-0.0101, -0.0055]; leads 6-48: accuracy +0.0001 [-0.0003, +0.0005], Brier -0.0001 [-0.0002, +0.0001] (3-day block bootstrap, experiments/nowstate/results.csv). The gain was seen on the long test, so only live forecasts issued after registration decide.",
+ "artifacts": {
+  "model": "data/archive/models/blend-now/model.pkl",
+  "model_sha256": "62f6886e8fd0b99308e60065ef33f909d0162b6d87b4b4f85dfc8b23c0bf6701",
+  "model_radar": "data/archive/models/blend-v2/model.pkl",
+  "model_radar_sha256": "e67b55b9c6a71b17b1cff5da473abb34e90ebba2a50fc03b141ad5358695198b",
+  "decision": "data/archive/models/blend-v2/decision_model.pkl",
+  "decision_sha256": "a9e3f00f42096caf62681a051cdb9e3d8d505b198dacef69e1cfdd0f97d331e7",
+  "library": "data/archive/models/blend-v2/library/MANIFEST.json"
+ },
+ "code": {
+  "entry": "fra.blendnow:forecast",
+  "runtime": "2026-11-29-now-r1 (ops.runtime snapshot of the live runtime 2026-11-29-wave2-r10 with only these files added or replaced)",
+  "files_sha256": {
+   "fra/nowstate.py": "d8791e8384b6573731be70118d4c236b4809479b021cb604201a881188ddd6b3",
+   "fra/blendnow.py": "91e020c976256172b0283474608ab5342b7018f787dc8a6c5fadf58294426a7d",
+   "fra/blend.py": "9bfbd5be2ea1358c8842b3df5ca5eb93993cbc00862f61aa47f042a0a0f5f212",
+   "fra/decision.py": "7101784f1ffebc3da7f367bfc155f47977d7b75936009c3961370adadba417b1"
+  },
+  "changes_to_shared_modules": "fra/blend.py: decision_forecast() passes an optional lag_h to rollout_many (default unchanged); fra/decision.py: assemble_paths() accepts a rollout that starts one hour after the last observed wind hour (lag 0). Lag-2 rollouts of the long test are identical to the earlier run (max |diff| 0.0 on 174,480 rows)."
+ },
+ "state_rule": {
+  "module": "fra/nowstate.py",
+  "constants": {
+   "CUTOFF_MIN": 28,
+   "RECENT_MIN": 15,
+   "MIN_AIRCRAFT": 3,
+   "CLEAR_SHARE": "2/3",
+   "LOOKBACK_H": 9,
+   "MIN_SNAPSHOTS_NOW": 3,
+   "MIN_SNAPSHOTS_HOUR": 6,
+   "HEIGHT_MAX_M": 1500,
+   "ALONG_MAX_M": 25000,
+   "STRIP_MARGIN_M": 1500,
+   "TRACK_TOL_DEG": 20
+  },
+  "validation": "official issue hours 2026-11-03 .. 2026-11-28 with a final label of the issue hour: 339; state usable in 320 (94.4%; the rest: fewer than 3 position files in the current hour, i.e. gaps of the archive on the machine that ran it until 28 Nov); state = final label of hour t in 100.0% of them, the official 2 h old state in 95.9%; all 13 hours in which the official state was out of date were right (experiments/nowstate/state_validation.json). The constants were set from the airport geometry and the label definition before the validation ran and were not changed after it."
+ },
+ "training": {
+  "table": "experiments.harness.load(lag_h=0) (data/wf_cache_lag0_eu1_L48.parquet), production recipe fra.train.fit",
+  "labels_until": "2026-10-30 11:00:00+00:00",
+  "recipe_check": "the same code refits the official od25 logit with identical coefficients (experiments/nowstate/fit_model.py)",
+  "cutoff": "no label or forecast from 2026-11-01 on was used to fit anything"
+ },
+ "known_limits": [
+  "the backtest feeds the radar label of hour t; live, the state comes from aircraft positions of the first 28 minutes (agreement above)",
+  "November forecasts were looked at once, logit part only, to check the whole chain out of sample (experiments/nowstate/nov_logit_check.py); nothing was fitted or chosen on them",
+  "the variant depends on the anonymous position feed; an outage makes it identical to blend-v2 for those hours (intention to treat: they stay in the comparison)"
+ ],
+ "evaluation": {
+  "sample": "official issue hours after the first shadow forecast of blend-now where both blend-now and blend-v2 issued (experiments/nowstate/live_verdict.py; fra.scoring reports leads 1/6/24/48 as for every challenger)",
+  "primary": "leads 1-3 pooled: Brier of blend-now minus blend-v2 and accuracy difference, paired day-block bootstrap (3-day blocks, as the holdout scoring)",
+  "secondary": [
+   "no loss at leads 6-48 pooled (Brier and accuracy, same bootstrap)",
+   "lead 1 alone",
+   "share of issue hours on the state of the issue hour (now_ok) and agreement of that state with the final label of the issue hour",
+   "Runway 18 probabilities equal to blend-v2's on common issue hours (by construction)"
+  ],
+  "first_look": "4 weeks after the first shadow forecast; if the primary Brier CI includes 0, extend to 8 weeks and decide then",
+  "decision": "candidate for champion only if the primary Brier CI is entirely below 0, accuracy at leads 1-3 is not lower, and neither Brier nor accuracy at leads 6-48 is significantly worse; any switch is the owner's decision and happens after the main holdout verdict, never during it"
+ },
+ "frozen": "no retraining and no change of fra.nowstate, fra.blendnow or the model files until the decision"
+}
