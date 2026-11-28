@@ -17,6 +17,8 @@ from **2026-11-01 00:00 UTC** form the locked holdout, compared as pre-registere
 | --- | --- | --- |
 | `fra-archive.timer`: every hour at **:30** (`Persistent=true`: a missed run is made up at the next start). Until 31 Oct 2026 ~19 UTC it ran at :12 | `python -m fra.archive`, then `python -m fra.scoring`, `python -m fra.alerts` and `python -m ops.backup`, all from the frozen runtime `data/archive/runtime/current` | 1-3 min (champion + 3 shadows; longer when it has to catch up on radar hours) |
 | `fra-retrain.timer`: **Sunday 04:30** (`Persistent=true`). **Installed but DISABLED, and `data/archive/RETRAIN_PAUSED` exists; stays off during the holdout** | `python -m ops.retrain --require-clean` | ~5-15 min |
+| `fra-opensky.timer`: every 5 minutes | `python -m ops.opensky_archive`: aircraft positions around the airport -> `data/archive/opensky/` (288 anonymous OpenSky calls a day, limit 400). The shadow variant `blend-now` reads this archive for the direction flown in the current hour (`fra/nowstate.py`); the official forecast does not | seconds |
+| `fra-taf.timer`: every hour at **:12** | `python -m ops.taf_archive`: the airport forecast (TAF) for Frankfurt -> `data/archive/taf/`, one line per new bulletin. Collected for later tests; nothing in the forecast reads it | seconds |
 
 Why :30: the current direction comes from the last completely published radar hour [t-2h, t-1h) (see "Current
 direction" below). FANOMOS publishes in batches about every 16 min, and an hour is complete about 71-80 min after it

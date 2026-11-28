@@ -1,0 +1,11 @@
+[Unit]
+Description=FRA runway forecast: airport forecast (TAF) archive, every hour at :12
+
+[Timer]
+OnCalendar=*:12
+AccuracySec=30s
+Persistent=true
+Unit=fra-taf.service
+
+[Install]
+WantedBy=timers.target
