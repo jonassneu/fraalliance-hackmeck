@@ -1,6 +1,6 @@
-"""The start page: which way Frankfurt flies, when that changes, and the next 48 hours, for anyone on any screen.
+"""The page: which way Frankfurt flies, when that changes, and the next 48 hours, for anyone on any screen.
 
-    site/index.html   written by fra.dashboard.render() next to the charts (site/charts.html) and the 3D view
+    site/index.html   written by fra.dashboard.render()
 
 One column on a phone, two on a wide screen (the answer on the left, the hours next to it, nothing important below
 the first screen). System type, few words. The answers come in the order people ask them:
@@ -8,14 +8,22 @@ the first screen). System type, few words. The answers come in the order people 
     which way planes fly now (and since when, and the wind),
     when that changes and how sure it is,
     the next 48 hours hour by hour: our direction, the chance of West, the official forecast, the wind along the
-        runways and Runway 18 West on one time axis; drag across it to read any hour, or zoom to 12 / 24 h,
+        runways and Runway 18 West on one time axis,
     Runway 18 West, where landings come in from (a small map with the towns under the approach),
     and how often the forecast was right, next to the official one.
 
+The hours: a ruler under the lanes has a tick for every hour and names as many times as fit (the weekday at midnight);
+those hours run up through the lanes as hairlines. A finger or the pointer on the lanes reads one hour: a line where
+it starts, the hour shaded, its time on the ruler, its values next to each lane's name; letting go springs back to
+now. 12 / 24 / 48 h zooms. The button next to it puts the hours on the whole screen: upright the lanes grow, lying
+down (and on a desk) the names move to the left of the lanes; a phone is turned on its side where the browser allows.
+A new forecast is then drawn in place, so a wall display can stay in full screen.
+
 Colour carries the direction everywhere: blue is east, green is west; pale means less sure; the low grey blocks with
-the moon are the night without flights. The page is built from the dashboard's payload (fra.dashboard.payload) and reads the
-clock in the browser, so "today", "tomorrow" and the night are right whenever it is opened; it reloads itself when
-the next forecast is due. A change that falls into the night (local 23, 0-4) is shown at 05:00, where it is flown.
+the moon are the night without flights. Light or dark follows the system until the reader presses the button in the
+top corner. The page is built from fra.dashboard.payload and reads the clock in the browser, so "today", "tomorrow"
+and the night are right whenever it is opened; it reloads itself when the next forecast is due. A change that falls
+into the night (local 23, 0-4) is shown at 05:00, where it is flown.
 """
 
 import json
@@ -23,10 +31,12 @@ import json
 from fra import siteui
 
 TITLE = "Frankfurt Airport · which way planes fly"
+DARK = ("--bg:#000;--ink:#f5f5f7;--ink2:#a1a1a6;--hair:rgba(255,255,255,.18);--fill:#1c1c1e;--east:#9fb3f5;--west:#4fc7ae;"
+        "--night:#2c2c2e;--mute:#3a3a3c;--ok:#30d158;--warn:#ff9f0a;--bad:#ff6961;--water:#28415c")
 
 
 def data(d):
-    """The values the page shows, from a dashboard payload."""
+    """The values the page shows, from a fra.dashboard.payload()."""
     w = ((d.get("live") or {}).get("windows") or {}).get("30d") or {}
     fl = w.get("flights") or {}
 
@@ -49,11 +59,11 @@ def data(d):
 
 
 def page(d, pages=None):
-    """The start page HTML for a dashboard payload. pages: [(key, href, title)] of the other pages (default
-    fra.siteui.PAGES)."""
+    """The page's HTML for a fra.dashboard.payload(). pages: [(key, href, title)] of further pages to link at the foot
+    (default fra.siteui.PAGES, which is empty)."""
     links = "".join(f'<a href="{h}">{t}</a>' for _, h, t in (siteui.PAGES if pages is None else pages))
     return (PAGE.replace("__TITLE__", TITLE).replace("__META__", siteui.meta(TITLE)).replace("__LOGO__", siteui.LOGO)
-            .replace("__LINKS__", links)
+            .replace("__LINKS__", links).replace("__DARK__", DARK)
             .replace("__DATA__", json.dumps(data(d), separators=(",", ":")).replace("</", "<\\/")))
 
 
@@ -66,13 +76,16 @@ PAGE = r"""<!doctype html>
 __META__
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme:dark)">
+<script>try{var t=localStorage.getItem('fra-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root{color-scheme:light dark;--bg:#fff;--ink:#1d1d1f;--ink2:#6e6e73;--hair:rgba(0,0,0,.12);--fill:#f2f2f4;--east:#2c3e66;--west:#1f9e89;
-  --night:#e8e8ed;--ok:#248a3d;--warn:#b25000;--bad:#c9302c;--water:#bcd6ee;
+  --night:#e8e8ed;--mute:#dedee3;--ok:#248a3d;--warn:#b25000;--bad:#c9302c;--water:#bcd6ee;
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1)}
-@media (prefers-color-scheme:dark){:root{--bg:#000;--ink:#f5f5f7;--ink2:#a1a1a6;--hair:rgba(255,255,255,.18);--fill:#1c1c1e;--east:#9fb3f5;
-  --west:#4fc7ae;--night:#2c2c2e;--ok:#30d158;--warn:#ff9f0a;--bad:#ff6961;--water:#28415c}}
+/* dark: what the system asks for, unless the reader chose with the button in the top corner */
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){__DARK__}}
+:root[data-theme=dark]{color-scheme:dark;__DARK__}
+:root[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box}
 html{font-size:100%;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.47 var(--font);-webkit-font-smoothing:antialiased;
@@ -82,8 +95,14 @@ p,h1,dl,dd{margin:0}
 a{color:inherit}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 
-.top{display:flex;align-items:center;gap:.5rem;font-size:.9375rem;font-weight:600;letter-spacing:-.005em}
-.top svg{width:1.375rem;height:1.375rem;flex:none}
+.top{display:flex;align-items:center;gap:.5rem;min-height:2.75rem;font-size:.9375rem;font-weight:600;letter-spacing:-.005em}
+.top>svg{width:1.375rem;height:1.375rem;flex:none}
+/* round icon buttons: a 44 px target, the icon itself on the edge of the column */
+.ib{flex:none;display:grid;place-items:center;width:2.75rem;height:2.75rem;margin-right:-.75rem;border-radius:50%;color:var(--ink2);transition:transform .1s ease-out}
+.ib svg{width:1.25rem;height:1.25rem}
+.ib:active{transform:scale(.9)}
+@media (hover:hover){.ib:hover{background:var(--fill);color:var(--ink)}}
+.top .ib{margin-left:auto}
 
 section{margin-top:3.5rem}
 .now{margin-top:2.75rem}
@@ -120,6 +139,7 @@ section{margin-top:3.5rem}
 
 /* the next 48 hours: every lane shares one time axis and one cursor */
 .row{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.tools{display:flex;align-items:center;gap:.25rem}
 .pick{display:inline-flex;padding:2px;border-radius:.5rem;background:var(--fill);font-size:.8125rem;font-weight:600}
 .pick button{min-width:2.75rem;height:1.75rem;padding:0 .625rem;border-radius:.375rem;color:var(--ink2);transition:transform .1s ease-out}
 .pick button:active{transform:scale(.96)}
@@ -137,17 +157,31 @@ section{margin-top:3.5rem}
 .seg.n{top:32%;bottom:32%;display:flex;align-items:center;justify-content:center;background:var(--night)}
 .seg.n svg{width:.75rem;height:.75rem;fill:var(--ink2);opacity:.75}
 .thin .seg.n{top:25%;bottom:25%}
-.seg.q{background:var(--hair)}
+.seg.q{background:var(--mute)}
 .seg.ok{background:color-mix(in srgb,var(--ok) 70%,var(--bg))}
 .seg.wa{background:var(--warn)}
 .seg.no{background:var(--bad)}
 .marks{position:absolute;z-index:1;left:0;right:0;top:-1.1rem;height:1rem;font-size:.75rem;font-weight:600;color:var(--ink2);pointer-events:none}
 .marks i{padding:0 .25rem;background:var(--bg)}
-.marks i,.axis i{position:absolute;top:0;font-style:normal;white-space:nowrap}
-.marks i{transform:translateX(-50%)}
-.axis{position:relative;height:1.25rem;margin-top:.5rem;font-size:.75rem;font-weight:500;color:var(--ink2)}
-.cur{position:absolute;top:1.6rem;bottom:-.25rem;left:0;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink);opacity:0;pointer-events:none;transition:opacity .25s ease}
+.marks i,.axis i{position:absolute;top:0;font-style:normal;white-space:nowrap;transform:translateX(-50%)}
+/* the ruler under the lanes: a tick for every hour, a longer one with the time where there is room, the weekday at midnight;
+   the labelled hours run up through the lanes as hairlines */
+.grid{position:absolute;top:1.6rem;bottom:0;pointer-events:none}
+.grid i{position:absolute;top:0;bottom:0;width:1px;margin-left:-.5px;background:var(--hair)}
+.grid i.d{background:var(--ink2);opacity:.5}
+.axis{position:relative;height:1.75rem;font-size:.75rem;font-weight:500;color:var(--ink2)}
+.axis s{position:absolute;top:0;width:1px;height:.25rem;margin-left:-.5px;background:var(--ink2);opacity:.4}
+.axis s.m{height:.5rem;opacity:.8}
+.axis i{top:.625rem}
+.axis i.l{transform:none}
+.axis i.d{font-weight:700;color:var(--ink)}
+/* the picked hour: a line where it starts, the hour itself shaded, its time on the ruler */
+.cur{position:absolute;top:1.6rem;bottom:-.5rem;left:0;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink);opacity:0;pointer-events:none;transition:opacity .25s ease}
+.cur::after{content:"";position:absolute;top:0;bottom:.5rem;left:2px;width:var(--hw,0);background:var(--ink);opacity:.1}
 .cur.on{opacity:1;transition:none}
+.tip{position:absolute;top:.5rem;z-index:1;transform:translateX(-50%);padding:.0625rem .4375rem;border-radius:.4375rem;background:var(--ink);color:var(--bg);
+  font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .25s ease}
+.tip.on{opacity:1;transition:none}
 .plot .zero{stroke:var(--hair);stroke-width:1;vector-effect:non-scaling-stroke}
 .plot .line{fill:none;stroke:var(--west);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 .plot .area{fill:var(--west);opacity:.16}
@@ -195,13 +229,42 @@ a:focus-visible,button:focus-visible,.lanes:focus-visible{outline:2px solid var(
   .top,footer{grid-column:1/-1}#now{grid-area:2/1}#next{grid-area:3/1}#tl{grid-area:2/2/span 2;margin-top:3.6875rem}
   #r18{grid-area:4/1}#good{grid-area:5/1}#paths{grid-area:4/2/span 2}
   .dir{font-size:clamp(6rem,9.5vw,8.75rem)}.big{font-size:clamp(2.5rem,4.4vw,3.5rem)}}
+/* full screen: the hours take the whole display. Upright the lanes stay stacked and grow; lying down (and on a desk)
+   each lane's name and value move to its left and the hours get the full width */
+html.lock{overflow:hidden}
+#tl.full{position:fixed;inset:0;z-index:20;margin:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto minmax(13rem,46rem) auto;
+  align-content:center;column-gap:1rem;overflow:auto;background:var(--bg);
+  padding:max(.75rem,env(safe-area-inset-top)) max(1.5rem,env(safe-area-inset-right)) max(.75rem,env(safe-area-inset-bottom)) max(1.5rem,env(safe-area-inset-left))}
+#tl.full .row{display:contents}
+#tl.full .k{grid-area:1/1;align-self:center}
+#tl.full .tools{grid-area:1/3}
+#tl.full .when{grid-area:2/1/auto/span 3;margin-top:.25rem}
+#tl.full .lanes{grid-area:3/1/auto/span 3;display:grid;grid-template-rows:auto 1.2fr auto 1.5fr auto auto auto 1.5fr auto auto;touch-action:none}
+#tl.full .axis{grid-area:4/1/auto/span 3}
+#tl.full .band{height:auto;min-height:3.25rem}
+#tl.full .plot{height:100%;min-height:2.75rem}
+@media (min-aspect-ratio:1/1){
+  #tl.full{grid-template-rows:auto minmax(13rem,46rem) auto}
+  #tl.full .when{grid-area:1/2;margin:0;align-self:center}
+  #tl.full .lanes{grid-area:2/1/auto/span 3;grid-template-columns:minmax(9rem,13rem) minmax(0,1fr);grid-template-rows:1.2fr 1.5fr 2.5rem 1.5fr 2.5rem;gap:.375rem 1rem;padding-top:1.4rem}
+  #tl.full .axis{grid-area:3/1/auto/span 3}
+  #tl.full .cap{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:0;background:none;line-height:1.25}
+  #tl.full .cap b{white-space:normal}
+  #tl.full .lane{margin-top:0}
+  #tl.full .band,#tl.full .plot{min-height:0}
+  #tl.full .thin{align-self:center}
+  #tl.full .grid,#tl.full .cur{top:1.4rem}
+}
+@media (min-width:64rem) and (min-height:40rem){#tl.full{padding-left:3rem;padding-right:3rem}#tl.full .cap,#tl.full .axis{font-size:.9375rem}#tl.full .k,#tl.full .when{font-size:1.125rem}
+  #tl.full .lanes{grid-template-columns:minmax(11rem,15rem) minmax(0,1fr)}#tl.full .axis{height:2rem}}
+.links:empty{display:none}
 @media (prefers-reduced-motion:reduce){.plane{transition:none}}
 @media (prefers-contrast:more){:root{--ink2:var(--ink);--hair:var(--ink)}}
 </style>
 </head>
 <body>
 <main>
-  <div class="top">__LOGO__<span>Frankfurt Airport</span></div>
+  <div class="top">__LOGO__<span>Frankfurt Airport</span><button class="ib" id="theme"></button></div>
 
   <section class="now" id="now">
     <p class="k" id="now-k">Planes are flying</p>
@@ -218,9 +281,10 @@ a:focus-visible,button:focus-visible,.lanes:focus-visible{outline:2px solid var(
   </section>
 
   <section id="tl">
-    <div class="row"><p class="k" id="tl-k">Next 48 hours</p><div class="pick" id="pick" role="group" aria-label="Hours shown"><button data-n="12">12 h</button><button data-n="24">24 h</button><button data-n="48" aria-pressed="true">48 h</button></div></div>
+    <div class="row"><p class="k" id="tl-k">Next 48 hours</p><div class="tools"><div class="pick" id="pick" role="group" aria-label="Hours shown"><button data-n="12">12 h</button><button data-n="24">24 h</button><button data-n="48" aria-pressed="true">48 h</button></div><button class="ib" id="full"></button></div></div>
     <p class="when" id="when">Now</p>
     <div class="lanes" id="lanes" role="img" tabindex="0">
+      <div class="grid" id="grid" aria-hidden="true"></div>
       <div class="cap"><span>Direction</span><b id="v-d"></b></div>
       <div class="lane band" id="l-d"><div class="marks" id="marks" aria-hidden="true"></div></div>
       <div class="cap"><span>Chance of West</span><b id="v-p"></b></div>
@@ -268,8 +332,8 @@ a:focus-visible,button:focus-visible,.lanes:focus-visible{outline:2px solid var(
 (() => {
   const D = JSON.parse(document.getElementById('data').textContent), HOUR = 36e5, LOCAL = 'Europe/Berlin';
   const $ = id => document.getElementById(id), ok = v => v !== null && v !== undefined;
-  const ALL = (D.hours || []).map(h => ({ t: Date.parse(h.t), p: h.p25, r: h.p18, wd: h.wd, ws: h.ws, o: h.pg }));
-  let H = ALL, span = 48, tz = LOCAL, sel = -1, off = 0, held = false;
+  const hoursOf = d => (d.hours || []).map(h => ({ t: Date.parse(h.t), p: h.p25, r: h.p18, wd: h.wd, ws: h.ws, o: h.pg }));
+  let ALL = hoursOf(D), H = ALL, span = 48, tz = LOCAL, sel = -1, off = 0, held = false;
   // the clock people read: Frankfurt time or UTC; the night without flights is always Frankfurt's
   const F = {}, f = (k, zone, o) => F[k + zone] || (F[k + zone] = new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: zone }, o)));
   const hourIn = (t, zone) => +f('h', zone, { hour: '2-digit', hourCycle: 'h23' }).format(t) % 24;
@@ -288,6 +352,10 @@ a:focus-visible,button:focus-visible,.lanes:focus-visible{outline:2px solid var(
                   25: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12H3M10.5 4.5 3 12l7.5 7.5"/></svg>' };
   const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5 9.5 17.5 19.5 7"/></svg>';
   const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  const ICON = { sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7z"/></svg>',
+    grow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg>',
+    shrink: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10h-6V4M4 14h6v6M14 10l6.5-6.5M10 14l-6.5 6.5"/></svg>' };
   let d0 = 7;   // the direction flown now
 
   function answers(now) {
@@ -375,11 +443,20 @@ a:focus-visible,button:focus-visible,.lanes:focus-visible{outline:2px solid var(
     lw.innerHTML = `<line class="zero" x1="0" x2="${N}" y1="50" y2="50"/>` + ev.map((v, k) => !ok(v) ? '' : `<rect x="${k + 0.1}" width="0.8" y="${(v >= 0 ? 50 - v / top * 46 : 50).toFixed(1)}" height="${Math.max(Math.abs(v) / top * 46, 1.5).toFixed(1)}" fill="${col(v >= 0 ? 7 : 25)}"/>`).join('');
     // Runway 18 West
     band($('l-r'), blocks(h => night(h.t) ? 'n' : !ok(h.r) ? 'x' : h.r >= 0.8 ? 'ok' : h.r >= 0.5 ? 'wa' : 'no'), (e, s) => { if (s.kind === 'x') e.style.display = 'none'; else e.classList.add(s.kind); });
-    // the axis: day names at midnight, hours in between
-    const step = span === 48 ? 12 : span === 24 ? 6 : 3, ax = [];
-    H.forEach((h, k) => { const hh = hourIn(h.t, tz); if (hh % step === 0 && k > 0) ax.push([k / N, hh === 0 ? wday(h.t) : hm(h.t)]); });
-    if (!ax.length || ax[0][0] > 0.1) ax.unshift([0, H[0].t > now ? hm(H[0].t) : 'Now']);
-    $('axis').innerHTML = ax.filter(([x], k) => x < 0.9 && (!k || x - ax[k - 1][0] > 0.11)).map(([x, t]) => `<i style="left:${x * 100}%">${t}</i>`).join('');
+    // the ruler: a tick for every hour, the time where there is room for it (every 1, 2, 3, 6 or 12 hours), the weekday at
+    // midnight; the labelled hours run up through the lanes
+    const W = ref.clientWidth, pxh = W / N, grid = $('grid'), axis = $('axis'), tw = parseFloat(getComputedStyle(axis).fontSize) * 2.6;   // tw: how wide "18:00" is
+    const step = [1, 2, 3, 6, 12].find(s => s * pxh >= tw + 8) || 12;
+    grid.style.left = axis.style.marginLeft = ref.offsetLeft + 'px'; grid.style.width = axis.style.width = W + 'px';
+    let ticks = '', lines = ''; const labs = [];
+    H.forEach((h, k) => { if (!k) return; const hh = hourIn(h.t, tz), x = (k / N * 100).toFixed(3), big = hh % step === 0;
+      ticks += `<s style="left:${x}%"${big ? ' class="m"' : ''}></s>`;
+      if (big) { lines += `<i style="left:${x}%"${hh ? '' : ' class="d"'}></i>`; labs.push({ x: k * pxh, t: hh ? hm(h.t) : wday(h.t), d: !hh }); } });
+    const first = labs[0], keep = [];
+    if (!first || first.x >= tw + 12 || !first.d) keep.push({ x: 0, t: H[0].t > now ? hm(H[0].t) : 'Now', l: 1 });   // the left end, unless a new day starts right there
+    for (const l of labs) { const b = keep[keep.length - 1]; if (l.x > W - 18) continue; if (b && l.x - b.x < (b.l ? 1.5 * tw + 8 : tw + 8)) { if (!b.l || !l.d) continue; keep.pop(); l.l = l.x < 20; } keep.push(l); }
+    grid.innerHTML = lines;
+    axis.innerHTML = ticks + keep.map(l => `<i class="${l.l ? 'l' : ''}${l.d ? ' d' : ''}" data-x="${l.x.toFixed(0)}" style="left:${(l.x / W * 100).toFixed(3)}%">${l.t}</i>`).join('') + '<b class="tip" id="tip"></b>';
     const parts = segs.filter(s => s.kind !== 'n').map(s => `${NAME[s.kind === 'w' ? 25 : 7]} from ${rel(H[s.i].t, now)} ${hm(H[s.i].t)}`);
     $('lanes').setAttribute('aria-label', `The next ${N} hours: ` + parts.filter((p, k) => !k || p.split(' ')[0] !== parts[k - 1].split(' ')[0]).join(', then ') + '. Drag or use the arrow keys to read an hour.');
     read(sel);
@@ -388,21 +465,28 @@ a:focus-visible,button:focus-visible,.lanes:focus-visible{outline:2px solid var(
   function read(k) {
     const now = Date.now(), h = H[k < 0 ? 0 : Math.min(k, H.length - 1)]; if (!h) return;
     const nt = night(h.t);
-    $('when').textContent = k < 0 ? (h.t > now ? `${rel(h.t, now)} ${hm(h.t)}` : 'Now') : `${wdayL(h.t)} ${hm(h.t)}`;
+    $('when').textContent = k < 0 ? (h.t > now ? `${rel(h.t, now)} ${hm(h.t)}` : 'Now') : `${wdayL(h.t)} ${hm(h.t)}\u2013${hm(h.t + HOUR)}`;
     $('v-d').textContent = nt ? 'night, no flights' : `${NAME[dir(h)]} · ${pct(sure(h))} sure`; $('v-d').style.color = nt ? '' : col(dir(h));
     $('v-p').textContent = pct(h.p);
     $('v-o').textContent = !ok(h.o) ? 'none published' : h.o >= 0.75 ? 'West' : h.o <= 0.25 ? 'East' : 'open, a change is possible';
     $('v-w').textContent = wind(h);
     $('v-r').textContent = !ok(h.r) ? '' : nt ? 'night' : h.r >= 0.8 ? `open · ${pct(h.r)}` : h.r >= 0.5 ? `may close · ${pct(1 - h.r)}` : `likely closed · ${pct(1 - h.r)}`;
-    const cur = $('cur'); cur.classList.toggle('on', k >= 0);
-    if (k >= 0) cur.style.transform = `translateX(${(k + 0.5) / H.length * $('lanes').clientWidth}px)`;
+    const cur = $('cur'), tip = $('tip'), W = ref.clientWidth, n = H.length;
+    cur.classList.toggle('on', k >= 0); tip.classList.toggle('on', k >= 0);
+    if (k >= 0) { cur.style.transform = `translateX(${ref.offsetLeft + k / n * W}px)`; cur.style.setProperty('--hw', Math.max(W / n - 2, 0) + 'px');
+      tip.textContent = hm(h.t); tip.style.left = `clamp(1.25rem,${(k / n * 100).toFixed(3)}%,calc(100% - 1.25rem))`; }
+    const x = k / n * W, tw = parseFloat(getComputedStyle($('axis')).fontSize) * 2.6; $('axis').querySelectorAll('i').forEach(i => { const c = +i.dataset.x + (i.classList.contains('l') ? 16 : 0); i.style.visibility = k >= 0 && Math.abs(c - x) < tw + 12 ? 'hidden' : ''; });
   }
-  const lanes = $('lanes'), at = x => { const b = lanes.getBoundingClientRect(); return Math.floor(Math.min(Math.max((x - b.left) / b.width, 0), 0.9999) * H.length); };
-  const pickHour = k => { clearTimeout(off); sel = k; read(k); }, rest = () => { sel = -1; read(-1); };
-  // drag across the lanes: the cursor stays under the finger and every lane reads out that hour while it moves
+  const lanes = $('lanes'), ref = $('l-d');   // every lane is as wide as the direction lane: the time axis is measured on it
+  const at = x => { const b = ref.getBoundingClientRect(); return Math.floor(Math.min(Math.max((x - b.left) / b.width, 0), 0.9999) * H.length); };
+  const pickHour = k => { clearTimeout(off); sel = k; read(k); }, rest = () => { clearTimeout(off); sel = -1; read(-1); };
+  // drag across the lanes: the cursor follows the finger and every lane reads out that hour. Letting go springs back to
+  // now; whichever event the browser sends for the finger leaving (or none at all) ends the reading
+  const letGo = e => { if (!held) return; held = false; if (!e || e.pointerType !== 'mouse') { clearTimeout(off); off = setTimeout(rest, 600); } };
   lanes.addEventListener('pointerdown', e => { held = true; try { lanes.setPointerCapture(e.pointerId); } catch (_) {} pickHour(at(e.clientX)); });
   lanes.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || held) pickHour(at(e.clientX)); });
-  lanes.addEventListener('pointerup', e => { held = false; if (e.pointerType !== 'mouse') off = setTimeout(rest, 2500); });
+  lanes.addEventListener('pointerup', letGo); lanes.addEventListener('lostpointercapture', letGo);
+  addEventListener('touchend', () => letGo(), { passive: true }); addEventListener('touchcancel', () => letGo(), { passive: true });
   lanes.addEventListener('pointercancel', () => { held = false; rest(); });
   lanes.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') rest(); });
   lanes.addEventListener('keydown', e => { const s = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (e.key === 'Escape') return rest(); if (!s) return; e.preventDefault(); pickHour(Math.min(Math.max(sel + s, 0), H.length - 1)); });
@@ -452,6 +536,45 @@ a:focus-visible,button:focus-visible,.lanes:focus-visible{outline:2px solid var(
     $('good-tab').innerHTML = rows.length ? '<tr><th>Flights right</th><th>This forecast</th><th>Official</th></tr>' + rows.map(([k, n]) => `<tr><td>${n}</td><td>${one(L[k].acc)}</td><td>${one(L[k].prog)}</td></tr>`).join('') : '';
   }
 
+  // ---- light or dark: the system decides until the reader does; choosing what the system shows hands it back
+  const root = document.documentElement, sysDark = matchMedia('(prefers-color-scheme:dark)');
+  const dark = () => root.dataset.theme ? root.dataset.theme === 'dark' : sysDark.matches;
+  function theme(set) {
+    if (set) { const to = dark() ? 'light' : 'dark', own = to !== (sysDark.matches ? 'dark' : 'light');
+      if (own) root.dataset.theme = to; else delete root.dataset.theme;
+      try { if (own) localStorage.setItem('fra-theme', to); else localStorage.removeItem('fra-theme'); } catch (_) {} }
+    const b = $('theme'), d = dark();
+    b.innerHTML = d ? ICON.sun : ICON.moon; b.setAttribute('aria-label', d ? 'Light mode' : 'Dark mode'); b.title = d ? 'Light mode' : 'Dark mode';
+    document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = root.dataset.theme ? (d ? '#000000' : '#ffffff') : /dark/.test(m.media) ? '#000000' : '#ffffff'; });
+  }
+  $('theme').addEventListener('click', () => theme(true)); sysDark.addEventListener('change', () => theme()); theme();
+
+  // ---- the hours on the whole screen. The page's own layer always works; where the browser can, it also hides its bars,
+  // and a phone held upright turns the hours on their side. Back, Escape and the button all lead out
+  const tl = $('tl'), fb = $('full');
+  const isFull = () => tl.classList.contains('full');
+  function full(on, viaBack) {
+    if (on === isFull()) return;
+    tl.classList.toggle('full', on); root.classList.toggle('lock', on);
+    fb.innerHTML = on ? ICON.shrink : ICON.grow; fb.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); fb.title = on ? 'Leave full screen' : 'Full screen';
+    if (on) {
+      try { history.pushState({ full: 1 }, ''); } catch (_) {}
+      const phone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
+      try { const q = tl.requestFullscreen && tl.requestFullscreen({ navigationUI: 'hide' });
+        if (q && q.then) q.then(() => { if (phone && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }).catch(() => {}); } catch (_) {}
+    } else {
+      try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (_) {}
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      if (!viaBack && history.state && history.state.full) history.back();
+    }
+    sel = -1; render(); requestAnimationFrame(render);
+  }
+  fb.addEventListener('click', () => full(!isFull()));
+  addEventListener('popstate', () => full(false, true));
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) full(false); else render(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && isFull()) full(false); });
+  fb.innerHTML = ICON.grow; fb.setAttribute('aria-label', 'Full screen'); fb.title = 'Full screen';
+
   function render() {
     const now = Date.now();
     answers(now); timeline(now); quality();
@@ -462,10 +585,19 @@ a:focus-visible,button:focus-visible,.lanes:focus-visible{outline:2px solid var(
   }
   render();
   addEventListener('resize', render);
-  // a new forecast is published every hour; reload when it is due, and when the page comes back to the front
+  // a new forecast is published every hour; reload when it is due, and when the page comes back to the front. In full
+  // screen a reload would throw the reader out of it, so there the new numbers are fetched and drawn in place
   const due = () => Date.parse(D.issue) + 1.5 * HOUR + 2 * 6e4 - Date.now();
-  setTimeout(() => location.reload(), Math.min(Math.max(due(), 5 * 6e4), 70 * 6e4));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (due() < 0 && navigator.onLine !== false) location.reload(); else render(); } });
+  async function fresh() {
+    if (!isFull()) return location.reload();
+    try { const r = await fetch(location.href, { cache: 'no-store' }), m = r.ok && /<script type="application\/json" id="data">([\s\S]*?)<\/script>/.exec(await r.text()), d = m && JSON.parse(m[1]);
+      if (d && d.issue && d.issue !== D.issue) { Object.keys(D).forEach(k => delete D[k]); Object.assign(D, d); ALL = hoursOf(D); }
+    } catch (_) {}
+    render();
+  }
+  const wait = () => setTimeout(() => { fresh(); wait(); }, Math.min(Math.max(due(), 5 * 6e4), 70 * 6e4));
+  wait();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (due() < 0 && navigator.onLine !== false) fresh(); else render(); } });
 })();
 </script>
 </body>

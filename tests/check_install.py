@@ -17,7 +17,8 @@ import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 ARCHIVE = ROOT / "data" / "archive"
-PAGES = {"/": "text/html", "/charts.html": "text/html", "/airport3d.html": "text/html", "/alerts.json": "application/json"}
+PAGES = {"/": "text/html", "/alerts.json": "application/json"}
+GONE = ("/charts.html", "/airport3d.html")   # the site before 29 Nov 2026: an hourly run removes them
 
 
 def fail(msg):
@@ -67,6 +68,11 @@ def check_pages(port, wait_s):
         if r.status_code != 200 or not got.startswith(kind) or not r.content:
             fail(f"{path}: {r.status_code}, {got}, {len(r.content)} bytes")
         print(f"{path}: {r.status_code}, {got}, {len(r.content)} bytes")
+    for path in GONE:
+        r = requests.get(f"http://127.0.0.1:{port}{path}", timeout=10)
+        if r.status_code != 404:
+            fail(f"{path}: {r.status_code}, a page of the old site is still served")
+        print(f"{path}: gone")
 
 
 def check_loop():

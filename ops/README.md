@@ -1,7 +1,7 @@
 # Live operation: forward archive, variants, live record, alerts, weekly retrain
 
 > [!NOTE]
-> To install the forecast on another machine, use [SETUP.md](../SETUP.md): `./install.sh` installs the frozen model files of a release, and `python -m ops.serve` runs the same hourly steps (`fra.archive`, `fra.scoring`, `fra.alerts`) together with the web pages. This document describes the original deployment, which issues the official record with frozen code snapshots and several model variants side by side.
+> To install the forecast on another machine, use [SETUP.md](../SETUP.md): `./install.sh` installs the frozen model files of a release, and `python -m ops.serve` runs the same hourly steps (`fra.archive`, `fra.scoring`, `fra.alerts`) together with the web page. This document describes the original deployment, which issues the official record with frozen code snapshots and several model variants side by side.
 
 Since 31 Oct 2026 the forecast runs on its own, every hour, on this machine (systemd **user** timers). Each run
 archives every input as it was available at that moment, issues the official 48 h forecast (the **champion** of the
@@ -35,7 +35,7 @@ low CPU and IO priority. Every step is prefixed with `-` in the unit, so a faile
 in, desktop open). Every hour without a session is a forecast that is never issued (`Persistent=true` makes up only
 one run, and forecasts are never backfilled), i.e. a permanent hole in the holdout. To keep the job running after
 logout and before login: `loginctl enable-linger jonas` (deliberately left to the user). The live record counts the
-holes per window (`coverage.missing`, shown on the dashboard as "N h not issued"), and `fra.alerts` notifies each new
+holes per window (`coverage.missing`), and `fra.alerts` notifies each new
 gap once. Radar hours missed meanwhile are caught up (36 h lookback, 6 per run;
 `uv run python -m fra.archive --hours 72 --radar-max 72` closes bigger gaps by hand).
 
@@ -115,7 +115,7 @@ run has taken 25 min (the unit's `TimeoutStartSec` is 45 min for the chain).
 | 4. forecasts | Open-Meteo live API: `ecmwf_ifs`, `icon_d2`, `icon_eu` (10 m wind + gusts, 80/100/120 m wind) and the ECMWF ensemble (`ensemble-api`, 50 members + control), 4 days | `data/archive/forecasts/<model>/YYYYMMDDTHH.json.gz` = raw response + retrieval time + the model run metadata (init, availability, modification time). The ensemble is saved only when its run changed |
 | 4b. shadow | every enabled challenger, in its own frozen runtime and process, same issue hour (not issued if the official forecast of the hour is older than 20 min) | `data/archive/issued_shadow/<variant>/forecast_YYYYMMDDTHH.*` |
 | 5. radar | INAA FANOMOS radar tracks (`fra.labels.classify`; one INAA slot per request, slot wait <= 120 s), hours from 2026-10-30 12 UTC within the last 36 h whose window ended >= 100 min ago and that are not yet in the counts; at most 6 requests and 8 min per run, stop after 2 consecutive failures. **Re-check**: every stored hour is fetched once more when its window ended >= 6 h ago (3 per run) | counts **appended** to `data/inaa_counts.csv` (forward hours only), raw KML `data/archive/radar/YYYY/MM/<hour start>.kml.gz`. A re-check that finds MORE movements appends a corrected row (`fra.labels.load_counts` keeps the last row of an hour) and replaces the KML; fewer movements are only logged (`data/archive/radar_recheck.json`, `runs.jsonl`) |
-| 6. site | `python -m fra.dashboard <new forecast>` when a new forecast was issued | `site/index.html` (start page), `site/charts.html`, `site/airport3d.html` (the 3D view embeds the hackathon runs plus the newest 24 issued runs) |
+| 6. site | `python -m fra.dashboard <new forecast>` when a new forecast was issued | `site/index.html`, the page |
 
 Rules that keep the record honest:
 
@@ -147,7 +147,7 @@ forecasts add ~60 kB per variant and hour.
 
 ## Live record (`fra/scoring.py`)
 
-`data/archive/live_record.json` (copy in `site/live_record.json` for the dashboard) and
+`data/archive/live_record.json` (copy in `site/live_record.json`) and
 `data/archive/live_record_variants.json` (champion vs challengers), recomputed from all files on every run, so late
 or corrected labels are picked up:
 
@@ -159,8 +159,8 @@ or corrected labels are picked up:
   (as of the issue hour) and persistence;
 - per flight (`flights` per window, `*_flights` per lead): the same scored rows weighted by the radar movements in
   the valid hour, for 1-24 h, 25-48 h and 1-48 h ahead, forecast and baselines alike. A flight counts once per
-  forecast that covered its hour; hours without traffic carry no weight. The dashboard's line under the outlook and
-  its accuracy detail view quote the 30-day window of this block (flights right in the next 24 h);
+  forecast that covered its hour; hours without traffic carry no weight. The page's "N of 100 flights" and the table
+  under it quote the 30-day window of this block (flights right in the next 24 h, and per lead time);
 - RWY 18: accuracy, Brier, closure hours and how many were flagged at P(open) < 0.8, false alarms;
 - next change: hit within +-3 h of an actual change lasting >= 2 h (the `fra.changetime` definitions);
 - variants: each pair champion vs challenger on the issue hours both issued, per lead and pooled, paired differences
@@ -172,15 +172,15 @@ or corrected labels are picked up:
 - `od_now_vs_source_hour` (should be ~1.0: the issued current OD equals the final label of [t-2h, t-1h)) and
   `od_now_vs_full_hour` (how often the one-hour-old current OD differs from the hour just before the issue).
 
-A forecast hour is scored about 2-3 h after it was flown. The dashboard shows "Collecting since ..." until then.
+A forecast hour is scored about 2-3 h after it was flown. Until then the page leaves its accuracy section out.
 
 ## Alerts (`fra/alerts.py`)
 
 From the newest issued (official) forecast, evaluated at the current time -> `site/alerts.json`, and a desktop
 notification (`notify-send`, if installed) only when an alert key newly appears and was not notified in the last 3 h.
 Alert hours that are already over are dropped and `lead_h` counts from now. If the newest forecast is older than 2 h
-(the issue failed), no alerts are raised from it: `alerts.json` has `stale: true` and a message, the dashboard shows
-"Alerts paused", nothing is notified. State: `data/archive/alerts_state.json`, written only by notifying runs with a
+(the issue failed), no alerts are raised from it: `alerts.json` has `stale: true` and a message,
+nothing is notified. State: `data/archive/alerts_state.json`, written only by notifying runs with a
 current forecast (the systemd job): a manual `--no-notify` run never marks an alert as seen. No e-mail, nothing posted.
 
 | Alert | Fires when | Level |
@@ -229,7 +229,7 @@ uv run python -m fra.scoring --dry-run       # live record without writing
 uv run python -m fra.alerts --no-notify      # alerts without a desktop notification
 uv run python -m ops.backup                  # copy of the record to ~/fra-archive-backup
 uv run python -m ops.retrain --dry-run       # weekly retrain, dry
-node ops/check_site.mjs site/charts.html /tmp/shot.png  # headless check of the charts page (JS errors, alerts, live record)
+node ops/check_site.mjs site/index.html /tmp/shot.png   # loads the page headless: script errors, a picture (the full check: node web/check.mjs)
 uv run python -m http.server 8000 --directory site      # http://localhost:8000/ (polls alerts.json, live_record.json)
 ```
 
@@ -256,8 +256,6 @@ rm ~/.config/systemd/user/fra-{archive,retrain}.{service,timer} && systemctl --u
 
 ## Notes
 
-- `fra.live` (the 20 s OpenSky feed for the 3D view) is independent and not needed for the forecast; the dashboard
-  ignores an older `site/live.json` than the forecast it shows.
-- The site is rebuilt by the frozen runtime's `fra.dashboard` every hour, so text changes to `fra/dashboard.py` or
-  `fra/siteui.py` in the working tree reach the live site only after a snapshot with `--base <current tag>
-  --files fra/dashboard.py,fra/siteui.py` and a promote.
+- The site is rebuilt by the frozen runtime's `fra.dashboard` every hour, so changes to `fra/simplepage.py` or
+  `fra/dashboard.py` in the working tree reach the live site only after a snapshot with `--base <current tag>
+  --files fra/simplepage.py,fra/dashboard.py` and a promote.

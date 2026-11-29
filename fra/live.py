@@ -1,35 +1,27 @@
-"""Real-time feed for the 3D view: live aircraft (OpenSky) + forecast + simulated future traffic -> site/live.json.
+"""Aircraft around Frankfurt Airport right now (OpenSky), and the airport's typical traffic per hour.
 
-    uv run python -m fra.live            # loop: aircraft every 20 s, forecast refreshed every hour
-    uv run python -m fra.live --once     # write one snapshot and exit
-
-Coordinates match fra/scene3d.py: x/y = metres east/north of the FRA aerodrome reference point, z = metres above field.
-Live aircraft: OpenSky Network REST API (anonymous, https://openskynetwork.github.io/opensky-api/rest.html), ~400
-requests/day budget -> 20 s polling; the viewer extrapolates positions between polls with speed/track/vrate.
-Future traffic: per forecast hour, the typical movement rate for that local hour (from the INAA radar counts) assigned
-to runways by the forecast OD and RWY 18 probability (simulation, not a schedule).
+poll_opensky() reads the live positions (OpenSky Network REST API, anonymous: about 400 requests a day) and says for
+each aircraft whether it is arriving or departing and on which runway direction; live_od() turns that into the
+direction flown right now. ops/opensky_archive.py stores these every 5 minutes for the two forecast variants that
+start from the live direction. hourly_profile() is the typical number of movements per local hour from the INAA radar
+counts, used for the take-offs on Runway 18 the start page quotes.
+Coordinates: x / y = metres east / north of the aerodrome reference point, z = metres above the field.
+Until 29 Nov 2026 this module also wrote a live feed (site/live.json) for the 3D view.
 """
 
-import json
 import math
-import sys
-import threading
-import time
 
 import pandas as pd
 import requests
 
 from fra.dataset import DATA
 
-SITE = DATA.parent / "site"
-OUT = SITE / "live.json"
 ARP = (50.0333, 8.5706)
 FIELD_M = 111.0
 M_LAT = 111_320.0
 M_LON = 111_320.0 * math.cos(math.radians(ARP[0]))
 BOX = dict(lamin=49.75, lomin=8.15, lamax=50.32, lomax=9.00)  # ~0.5 sq deg -> 1 OpenSky credit per call
 OPENSKY = "https://opensky-network.org/api/states/all"
-POLL_S = 20
 UA = {"User-Agent": "fra-od-hackathon/0.1 (FraAlliance AI Week demo)"}
 
 AIRLINES = {  # ICAO prefix -> name, the usual FRA operators
@@ -50,7 +42,7 @@ RWY_TEXT = {25: "westbound (OD 25)", 7: "eastbound (OD 07)", 18: "RWY 18 West, s
 
 
 def describe(f):
-    """Human-readable label fields for the 3D view."""
+    """Human-readable label fields of one aircraft."""
     cs = f["cs"] or f["id"]
     airline = AIRLINES.get(cs[:3]) if cs[:3].isalpha() else None
     if airline is None and cs[:1] == "D" and cs[:3].isalpha():
@@ -70,8 +62,6 @@ def describe(f):
     return f
 
 
-_forecast = {"hours": [], "issue": None, "od_now": None, "next_change": None, "p_change_48h": None}
-_lock = threading.Lock()
 
 
 def angdiff(a, b):
@@ -137,84 +127,3 @@ def hourly_profile():
     prof = c[c["n"] > 0].groupby("h")["n"].median().reindex(range(24)).fillna(0)
     share18 = (c["rwy18_deps"] / (c["n"] / 2)).clip(0, 1)[c["n"] >= 15].median()
     return prof.to_dict(), float(share18)
-
-
-def simulate_future(hours, prof, share18):
-    """Per forecast hour: expected arrivals/departures and their runways under the forecast OD (simulation)."""
-    sim = []
-    for h in hours:
-        t = pd.Timestamp(h["t"])
-        n = float(prof.get(t.tz_convert("Europe/Berlin").hour, 0))
-        od = h["od"]
-        arr = dep = round(n / 2)
-        dep18 = round(dep * share18 * h["p18"]) if h["p18"] >= 0.5 else 0
-        land = ["25R", "25L"] if od == 25 else ["07L", "07R"]
-        sim.append(dict(t=h["t"], od=od, p25=h["p25"], p18=h["p18"], arrivals=arr, departures=dep,
-                        landing_runways=land, dep_centre=dep - dep18, dep_18=dep18,
-                        dep_centre_runway="25C" if od == 25 else "07C"))
-    return sim
-
-
-def refresh_forecast():
-    """Latest 48 h forecast from the production model (fra.predict), hourly."""
-    from fra.predict import forecast
-    out, issue, od_now, change = forecast()
-    hours = [dict(t=r.valid_utc.isoformat(), p25=round(float(r.p_od25), 3), p18=round(float(r.p_rwy18_open), 3),
-                  od=int(r.od_pred), certainty=round(float(r.od_certainty), 3), rule=int(r.rule_baseline_od))
-             for r in out.itertuples()]
-    with _lock:
-        _forecast.update(hours=hours, issue=issue.isoformat(), od_now=int(od_now),
-                         next_change=None if change is None else pd.Timestamp(change).isoformat(),
-                         p_change_48h=float(out["p_change_48h"].iloc[0]) if "p_change_48h" in out else None)
-    print(f"forecast refreshed: issue {issue}, OD now {od_now}, next change {change}", flush=True)
-
-
-def write(payload):
-    SITE.mkdir(exist_ok=True)
-    tmp = OUT.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, separators=(",", ":")))
-    tmp.replace(OUT)  # atomic: the viewer never reads a half-written file
-
-
-def snapshot(prof, share18, last_flights):
-    try:
-        ts, flights = poll_opensky()
-        err = None
-    except Exception as ex:  # keep the last positions; the viewer keeps extrapolating
-        ts, flights, err = None, last_flights, str(ex)[:160]
-    od_live, w, e = live_od(flights)
-    with _lock:
-        fc = dict(_forecast)
-    payload = dict(
-        generated=pd.Timestamp.now("UTC").isoformat(), opensky_time=ts, poll_s=POLL_S, error=err,
-        source="OpenSky Network (live ADS-B), Umwelthaus INAA (flown OD), fra model (forecast)",
-        od_live=od_live, live_west=w, live_east=e, od_now=fc["od_now"], issue=fc["issue"],
-        next_change=fc["next_change"], p_change_48h=fc["p_change_48h"],
-        flights=[{k: f.get(k) for k in ("id", "cs", "x", "y", "z", "spd", "track", "vrate", "on_ground", "phase", "rw",
-                                        "airline", "alt_ft", "spd_kt", "heading", "label", "dist_km")}
-                 for f in flights],
-        forecast=fc["hours"], future=simulate_future(fc["hours"], prof, share18))
-    write(payload)
-    return flights, payload
-
-
-def main():
-    once = "--once" in sys.argv
-    prof, share18 = hourly_profile()
-    refresh_forecast()
-    last_hour, flights = pd.Timestamp.now("UTC").floor("h"), []
-    while True:
-        flights, p = snapshot(prof, share18, flights)
-        print(f"{p['generated'][11:19]}Z {len(p['flights'])} aircraft, live OD {p['od_live']} "
-              f"(W{p['live_west']}/E{p['live_east']}){' ERROR ' + p['error'] if p['error'] else ''}", flush=True)
-        if once:
-            return
-        hour = pd.Timestamp.now("UTC").floor("h")
-        if hour != last_hour:  # new hour -> new forecast in the background, polling continues
-            last_hour = hour
-            threading.Thread(target=refresh_forecast, daemon=True).start()
-        time.sleep(POLL_S)
-
-
-if __name__ == "__main__":
-    main()

@@ -38,12 +38,25 @@ def test_no_live_record_means_no_flights_line():
     assert d["flights"] is None and d["leads"] is None
 
 
-def test_links_lead_to_the_other_pages():
+def _links(html):
+    return re.search(r'<nav class="links" aria-label="More">(.*?)</nav>', html, re.S).group(1)
+
+
+def test_the_site_is_one_page_unless_an_operator_adds_more():
     html = SP.page(_payload())
-    for _, href, title in siteui.PAGES:
-        assert f'<a href="{href}">{title}</a>' in html
+    assert siteui.PAGES == [] and _links(html) == ""          # no charts page, no 3D view: nothing to link to
+    assert "charts.html" not in html and "airport3d.html" not in html
     more = SP.page(_payload(), pages=[("lab", "lab.html", "Model lab")])
-    assert '<a href="lab.html">Model lab</a>' in more and "charts.html" not in more
+    assert _links(more) == '<a href="lab.html">Model lab</a>'
+
+
+def test_the_page_has_its_controls():
+    html = SP.page(_payload())
+    for control in ('id="theme"', 'id="full"', 'data-n="12"', 'data-n="24"', 'data-n="48"', 'data-z="UTC"'):
+        assert control in html
+    assert "__" not in re.sub(r"<script.*?</script>", "", html, flags=re.S)       # every placeholder was filled
+    dark = re.findall(r"--bg:#000;[^}]*", html)
+    assert len(dark) == 2 and dark[0] == dark[1]              # the system's dark and the chosen dark are the same colours
 
 
 def test_a_closing_script_tag_in_the_data_cannot_end_the_block():

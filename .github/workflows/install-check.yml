@@ -1,7 +1,7 @@
 name: Install check
 
 # The whole installation on a clean machine: model files from the release, a test forecast with live data, one hourly
-# run, the web pages and, on Windows, the background service. It calls the radar and weather services, so it only runs
+# run, the web page and, on Windows, the background service. It calls the radar and weather services, so it only runs
 # on request. Avoid minutes 25-40, when the hourly jobs use the radar server.
 
 on:
@@ -36,7 +36,7 @@ jobs:
       - name: One hourly run
         continue-on-error: true    # a weather service timing out is judged by the next step
         run: uv run --no-sync python -m ops.serve --once
-      - name: Outputs and web pages
+      - name: Outputs and web page
         run: uv run --no-sync python tests/check_install.py
       - name: Hourly loop fires on schedule
         run: uv run --no-sync python tests/check_install.py --loop

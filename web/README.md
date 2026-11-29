@@ -1,29 +1,18 @@
-# 3D airport view
+# Site tools
 
-Source of the interactive 3D view of Frankfurt Airport (`site/airport3d.html`), built with [three.js](https://threejs.org/).
-It shows the forecast operating direction, the active runways, Runway 18 West and simulated traffic for any hour of
-the 48 h forecast, and live aircraft when the page is served together with the live feed.
-
-[`fra/scene3d.py`](../fra/scene3d.py) inlines the bundle, the airport geometry (OpenStreetMap) and the forecast into
-one self-contained HTML file. The bundle `dist/app.js` is checked in, so the Python pipeline needs no Node.js.
-Rebuild it only after changing `src/`:
+Two browser tools for the start page (`site/index.html`, written by [`fra/simplepage.py`](../fra/simplepage.py)).
+They are not needed to run the forecast.
 
 ```bash
-cd web
-npm ci
-npm run build            # esbuild -> dist/app.js
-cd .. && uv run python -m fra.scene3d
+cd web && npm ci && cd ..
+node web/check.mjs            # the page on 8 screen sizes, light and dark: layout and behaviour
+node web/shot.mjs             # the README pictures -> assets/screenshots/
 ```
 
 | File | Purpose |
 | --- | --- |
-| `src/main.js` | Scene, camera, runway and traffic animation, timeline and controls |
-| `src/style.js` | Styles of the in-page interface |
-| `src/spring.js` | Spring animation helpers for camera and interface motion |
-| `shot.mjs` | Headless screenshot of a page in `site/` (used for the README images): `node shot.mjs out.png` |
-| `rec.mjs` | Short screen recording of the 3D view |
+| `check.mjs` | Loads the page on phone and desk sizes and fails when something is wider than the screen, text is cut off or sits on other text, the lanes and the time ruler do not line up, the light / dark button, reading an hour, the keyboard or full screen do not work, or a script error appears |
+| `shot.mjs` | Takes the pictures the README shows; a fixed clock (`node web/shot.mjs page.html out/ 2026-11-29T12:40:00Z`) shows a page as it was then |
 
-The two tools use `playwright-core` with a local Chromium; set `CHROME_PATH` if yours is not in the default
-Playwright cache.
-
-Map data © OpenStreetMap contributors (ODbL). Live aircraft: The OpenSky Network.
+Both use `playwright-core` with a Chrome or Chromium that is already installed: `CHROME_PATH`, else the Playwright
+cache, else the system's browser.

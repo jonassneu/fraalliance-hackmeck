@@ -10,7 +10,8 @@ The bundle (a .tar.gz, about 8 MB, files under data/) holds:
     data/ifs_runs.parquet              the ECMWF IFS run archive as frozen with the library. The live forecast
                                        uses the exact-run path (the runs it was trained on) only when this
                                        archive exists; its content is read only for forecasts of past hours
-    data/scene3d.json                  the 3D airport scene, built from OpenStreetMap (ODbL), so a new installation
+    data/scene3d.json                  the airport geometry, built from OpenStreetMap (ODbL), for the map on the page;
+                                       shipped so a new installation
                                        does not download ~190 MB of map tiles
     data/BUNDLE.json                   version, sha256 and size of every file
 

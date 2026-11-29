@@ -1,10 +1,12 @@
-"""3D airport scene for the jury: real FRA geometry from OpenStreetMap + the 48 h forecast -> site/airport3d.html.
+"""Frankfurt Airport's geometry from OpenStreetMap, and a forecast as hourly rows with their wind.
 
-    uv run python -m fra.scene3d [forecast_csv]      (default: newest data/forecast_*.csv)
+    uv run python -m fra.scene3d       builds data/scene3d.json if it is missing
 
-OSM map tiles are cached in data/osm/ (fetched once from the OSM API, ~30 requests). The Three.js viewer is
-bundled once from web/ (`cd web && npm i && npm run build` -> web/dist/app.js); this script inlines bundle, scene
-geometry and forecast into one self-contained HTML file that works offline.
+data/scene3d.json holds runways, taxiways, buildings and the airport outline in metres east / north of the aerodrome
+reference point; the start page draws its small map from the runways and the outline (fra.dashboard.map_geo). The
+release bundle ships the file, so an installation does not fetch map tiles. Building it fetches about 30 tiles from
+the OSM API once (cached in data/osm/). forecast_payload() turns a forecast CSV into the hourly rows the page shows.
+Until 29 Nov 2026 this module also wrote a 3D view of the airport, hence the name.
 Map data (c) OpenStreetMap contributors, ODbL.
 """
 
@@ -18,13 +20,10 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-from fra import siteui
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 OSM = DATA / "osm"
-SITE = ROOT / "site"
-BUNDLE = ROOT / "web" / "dist" / "app.js"
 
 ARP = (50.0333, 8.5706)  # FRA aerodrome reference point
 BBOX = (49.990, 8.480, 50.065, 8.630)  # lat0, lon0, lat1, lon1
@@ -386,52 +385,20 @@ def forecast_payload(path):
                     .pipe(lambda s: s[s <= issue - pd.Timedelta(hours=6)].max())), hours=hours)
 
 
-# ---------------------------------------------------------------- page
+# ---------------------------------------------------------------- the scene file
 
-PAGE = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>3D view · FRA Runway Direction Forecast</title>__META__
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<style>html,body{margin:0;height:100%;background:#03060d;overflow:hidden}</style>
-</head><body>
-<div id="app"></div>
-<script>window.FRA_SCENE=__SCENE__;window.FRA_FORECAST=__FORECAST__;window.FRA_COPY=__COPY__;window.FRA_STYLE=__STYLE__;</script>
-<script>__BUNDLE__</script>
-</body></html>
-"""
-
-
-def render(fc):
-    """Write site/airport3d.html with all forecast runs embedded, `fc` selected by default."""
+def scene():
+    """data/scene3d.json, built from OpenStreetMap when it is missing."""
     cache = DATA / "scene3d.json"
     if cache.exists():
-        scene = json.loads(cache.read_text())
-    else:
-        print("fetching OSM tiles ...")
-        scene = build_scene(*load_osm(fetch_all()))
-        cache.write_text(json.dumps(scene, separators=(",", ":")))
-    if not BUNDLE.exists():
-        sys.exit(f"{BUNDLE} missing - run `cd web && npm i && npm run build` first")
-    runs = sorted((forecast_payload(p) for p in DATA.glob("forecast_*.csv")), key=lambda r: r["issue"])
-    fcj = dict(default=fc.name, runs=runs)
-    page = (PAGE.replace("__SCENE__", json.dumps(scene, separators=(",", ":")))
-            .replace("__FORECAST__", json.dumps(fcj, separators=(",", ":")))
-            .replace("__COPY__", json.dumps(siteui.COPY, separators=(",", ":")))
-            .replace("__META__", siteui.meta("3D view · FRA Runway Direction Forecast"))
-            .replace("__STYLE__", json.dumps(dict(siteui.STYLE, pages=[list(x) for x in siteui.PAGES]), separators=(",", ":")))
-            .replace("__BUNDLE__", BUNDLE.read_text().replace("</script", "<\\/script")))
-    SITE.mkdir(exist_ok=True)
-    out = SITE / "airport3d.html"
-    out.write_text(siteui.snap_type(page))
-    print(f"wrote {out} ({len(page) / 1e6:.1f} MB), default run {fc.name}, {len(runs)} runs")
-    return out
-
-
-def main():
-    render(Path(sys.argv[1]) if len(sys.argv) > 1 else newest_forecast())
+        return json.loads(cache.read_text())
+    print("fetching OSM tiles ...")
+    sc = build_scene(*load_osm(fetch_all()))
+    cache.write_text(json.dumps(sc, separators=(",", ":")))
+    print(f"wrote {cache}")
+    return sc
 
 
 if __name__ == "__main__":
-    main()
+    sc = scene()
+    print(f"{len(sc.get('runways', []))} runways, {len(sc.get('buildings', []))} buildings")

@@ -9,12 +9,10 @@ __pycache__/
 .ruff_cache/
 *.egg-info/
 
-# Front end (3D view)
+# Browser tools for the page
 web/node_modules/
 
 # Generated at runtime
-site/live.json
-site/live.json.tmp
 .shots/
 
 # Editors / OS

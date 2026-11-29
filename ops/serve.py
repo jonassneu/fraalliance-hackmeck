@@ -1,4 +1,4 @@
-"""The forecast service in one process: the hourly job plus the web pages.
+"""The forecast service in one process: the hourly job plus the web page.
 
     uv run python -m ops.serve [--port 8080] [--host 127.0.0.1] [--minute 30] [--backup DIR] [--log FILE]
                                [--no-web] [--once]
@@ -16,7 +16,7 @@ At minute 50 it tries again if the forecast of the hour is still missing (a weat
 after minute 30, it runs at once if the current hour has no forecast yet. Why minute 30: the current direction is read from the last
 completely published radar hour [t-2h, t-1h), complete about 75-80 min after its end (ops/README.md).
 
-The pages in site/ (start page index.html, charts charts.html, 3D view airport3d.html) are served on http://HOST:PORT/. The default host
+The page in site/ (index.html) is served on http://HOST:PORT/, next to alerts.json for other systems. The default host
 127.0.0.1 serves this machine only; --host 0.0.0.0 serves the network.
 """
 
@@ -83,7 +83,7 @@ def next_event(now, minute, retry_minute=RETRY_MINUTE):
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
-    """Static files of site/; no caching, so the dashboard always polls the newest alerts and live record."""
+    """Static files of site/; no caching, so a reader always gets the newest forecast, alerts and live record."""
 
     # fixed here: otherwise they come from the Windows registry, where for example .js can be text/plain
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".html": "text/html", ".css": "text/css",
@@ -106,7 +106,7 @@ def serve_web(host, port):
     httpd = Server((host, port), functools.partial(Handler, directory=str(SITE)))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     shown = "localhost" if host in ("127.0.0.1", "0.0.0.0", "") else host
-    log(f"web pages: http://{shown}:{port}/ (start page), http://{shown}:{port}/charts.html (charts), http://{shown}:{port}/airport3d.html (3D view)")
+    log(f"web page: http://{shown}:{port}/   alerts for other systems: http://{shown}:{port}/alerts.json")
     return httpd
 
 

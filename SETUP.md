@@ -1,6 +1,6 @@
 # Setting up the forecast
 
-This guide installs the forecast on your own machine. The machine then issues a new 48 h forecast for Frankfurt's operating direction and Runway 18 every hour, and serves the start page, the charts and the 3D view.
+This guide installs the forecast on your own machine. The machine then issues a new 48 h forecast for Frankfurt's operating direction and Runway 18 every hour, and serves the page that shows it.
 
 Installing takes about a minute. No training and no historical data are needed: the release ships the frozen model files, about 7 MB, which produce exactly the forecasts of the live system.
 
@@ -9,7 +9,7 @@ Installing takes about a minute. No training and no historical data are needed: 
 | | |
 | --- | --- |
 | System | Windows, Linux or macOS. The background service (`--service`) needs Windows or Linux with systemd; on macOS use `ops.serve` with your own process manager. |
-| Software | [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), which installs Python 3.12 and the packages by itself. Node.js is not needed: the 3D view is prebuilt. |
+| Software | [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), which installs Python 3.12 and the packages by itself. Node.js is not needed. |
 | Resources | 1 CPU core, 1 GB RAM (a run peaks at about 600 MB), about 600 MB of disk for the installation (mostly Python packages). The archive grows by about 7 MB a day, mostly raw radar tracks kept for the live record. |
 | Network | Outbound HTTPS to the hosts below. Nothing listens on the network unless you choose `--host 0.0.0.0`. |
 
@@ -116,9 +116,7 @@ At minute 50 it tries again if the forecast of the hour is missing, for example 
 
 | | Where |
 | --- | --- |
-| Start page | `http://<host>:8080/`: which way planes fly now, the next change, the next 48 hours hour by hour, Runway 18, how often the forecast was right |
-| Charts | `http://<host>:8080/charts.html`: the same forecast as one dense screen, with alerts and the live record |
-| 3D view | `http://<host>:8080/airport3d.html` |
+| The page | `http://<host>:8080/`: which way planes fly now, the next change, the next 48 hours hour by hour (with a full-screen view for a wall display), Runway 18, how often the forecast was right |
 | Forecast of each hour, machine-readable | `data/archive/issued/forecast_YYYYMMDDTHH.csv`: per hour ahead, P(OD 25), P(Runway 18 open), the predicted direction, certainty and next change. Next to it: `.json` (inputs and model used) and `.features.parquet` (the exact model input) |
 | Alerts | `site/alerts.json`: a switch expected within 12 h; Runway 18 at risk within 24 h |
 | Live record | `site/live_record.json`: accuracy of this installation's own forecasts, from about 3 h after the first forecast |
@@ -181,7 +179,7 @@ schtasks /End /TN "FRA Forecast"
 schtasks /Delete /TN "FRA Forecast" /F
 ```
 
-`site/` is rebuilt every hour, so discarding its local changes before an update loses nothing. `data/` holds this installation's record and is never touched by git. Copy `data/archive` elsewhere to keep it (`ops.serve --backup DIR` does this every hour).
+`site/` is rebuilt every hour, so discarding its local changes before an update loses nothing. Releases up to v2.1 also had a charts page and a 3D view; after an update the next hourly run removes their files. `data/` holds this installation's record and is never touched by git. Copy `data/archive` elsewhere to keep it (`ops.serve --backup DIR` does this every hour).
 
 ## Before operational use
 

@@ -1,7 +1,7 @@
 // Headless check of the generated site: loads a page, reports console errors / page errors, optional screenshot.
 //   node ops/check_site.mjs [url-or-path] [screenshot.png] [width] [height]
-//   default: file://<repo>/site/charts.html ; for the http path run `uv run python -m http.server 8000 --directory site`
-//   and pass http://localhost:8000/charts.html (then alerts.json / live_record.json polling is exercised too).
+//   default: file://<repo>/site/index.html ; for the http path run `uv run python -m http.server 8000 --directory site`
+//   and pass http://localhost:8000/. The full check of the page (layout and behaviour) is web/check.mjs.
 // Uses playwright-core from web/node_modules and the chromium in ~/.cache/ms-playwright (see web/shot.mjs).
 import { createRequire } from 'module';
 import { homedir } from 'os';
@@ -12,7 +12,7 @@ import path from 'path';
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(repo, 'web', 'package.json'));
 const { chromium } = require('playwright-core');
-const [target = path.join(repo, 'site', 'charts.html'), shot, vw = '1440', vh = '900'] = process.argv.slice(2);
+const [target = path.join(repo, 'site', 'index.html'), shot, vw = '1440', vh = '900'] = process.argv.slice(2);
 const url = /^https?:|^file:/.test(target) ? target : pathToFileURL(path.resolve(target)).href;
 const pw = path.join(homedir(), '.cache', 'ms-playwright');
 const dir = readdirSync(pw).filter(d => /^chromium-\d+$/.test(d)).sort().pop();

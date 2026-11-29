@@ -6,13 +6,13 @@
     uv run python -m ops.install --service --print                            (show the definition, install nothing)
 
 1. Model bundle: downloads the release's model bundle (ops/release.json: URL and sha256), checks the sha256 and
-   unpacks it into data/ (model files, variant registry, the 3D scene; ops/release_bundle.py). Files that already
+   unpacks it into data/ (model files, variant registry, the airport geometry; ops/release_bundle.py). Files that already
    exist with other content are left alone and reported (--force replaces them). A bundle that is already installed
    is not downloaded again.
 2. Test forecast: forecasts the current hour with the installed champion (python -m fra.archive --smoke), with the
    live inputs (radar, weather, the published prognosis), and prints the result. Nothing is written as an issued
    forecast.
-3. With --service: runs ops/serve.py (the hourly job and the web pages) in the background and starts it.
+3. With --service: runs ops/serve.py (the hourly job and the web page) in the background and starts it.
    Linux: writes ~/.config/systemd/user/fra-forecast.service. Without a login session user services stop;
    `sudo loginctl enable-linger $USER` keeps it running (printed, not run).
    Windows: registers the scheduled task "FRA Forecast", which starts with the machine under the current account,
@@ -151,7 +151,7 @@ def describe(res):
 def unit_text(host, port):
     py = Path(sys.executable)
     return f"""[Unit]
-Description=FRA operating direction forecast: hourly forecast and web pages (ops/serve.py)
+Description=FRA operating direction forecast: hourly forecast and web page (ops/serve.py)
 Documentation=file://{ROOT}/SETUP.md
 Wants=network-online.target
 After=network-online.target
@@ -189,7 +189,7 @@ def task_xml(host, port):
     return f"""<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>FRA operating direction forecast: hourly forecast and web pages (ops/serve.py)</Description>
+    <Description>FRA operating direction forecast: hourly forecast and web page (ops/serve.py)</Description>
   </RegistrationInfo>
   <Triggers>
     <BootTrigger><Enabled>true</Enabled></BootTrigger>
@@ -312,7 +312,7 @@ def main(argv=None):
     if a.service:
         print()
         return install_service(a.host, a.port)
-    print("\nInstalled. Start the service (hourly forecast + web pages on http://localhost:8080/):")
+    print("\nInstalled. Start the service (hourly forecast + the web page on http://localhost:8080/):")
     print("  uv run python -m ops.serve")
     print(f"or in the background:  {INSTALLER} --service")
     return 0
