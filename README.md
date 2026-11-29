@@ -80,9 +80,9 @@ Details in the [model card](MODEL_CARD.md).
 
 ## Live record
 
-Since 31 Oct 2026 every forecast is archived before the outcome exists and scored about 3 h after the hour is flown. Forecasts from 1 Nov 2026 form a locked holdout, set out in advance in the [pre-registration](experiments/integration/preregistration.json). Four other versions, the hackathon model among them, run alongside. First verdict on 1 Dec 2026.
+Since 31 Oct 2026 every forecast is archived before the outcome exists and scored about 3 h after the hour is flown. Forecasts from 1 Nov 2026 form a locked holdout, set out in advance in the [pre-registration](experiments/integration/preregistration.json). Five other versions, the hackathon model among them, run alongside; the newest (since 29 Nov) starts from the direction flown right now, read from live aircraft positions. First verdict on 1 Dec 2026.
 
-The dashboard quotes the live record per flight: the share of flights in the next 24 h whose direction was forecast right, next to the same figure for the official forecast. Each flight counts once per forecast that covered its hour, so hours without traffic carry no weight.
+The dashboard quotes the live record per flight: the share of flights in the next 24 h whose direction was forecast right, next to the same figure for the official forecast. Each flight counts once per forecast that covered its hour, so hours without traffic carry no weight. In the first four weeks (1–28 Nov 2026, an unusually easterly month with two thirds of the hours flown eastbound) that was 95.5 % against 93.6 % for the official forecast; over all 48 hours ahead 93.4 % against 90.2 %.
 
 ## How it works
 
@@ -195,6 +195,7 @@ systemctl --user list-timers 'fra-*'           # the hourly timer
 ## Next steps
 
 - Holdout verdicts on 1 Dec 2026.
-- Live aircraft positions as a real-time input for short-notice switches.
+- Verdict on the real-time variant (live aircraft positions) four weeks after its start: end of December 2026.
+- The airport forecast (TAF), archived every hour since 29 Nov 2026, as an input where the wind alone does not explain the choice.
 
 [Setup](SETUP.md) · [Model card](MODEL_CARD.md) · [Decision log](research/conclusion.md) · [Experiments](experiments/) · [Live operation](ops/README.md) · [Submission](submission/)
