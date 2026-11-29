@@ -4,6 +4,8 @@
 
 Frankfurt Airport's operating direction, forecast 48 hours ahead and issued every hour. Built in about 6 hours at the FraAlliance challenge (AI Week Frankfurt, 30 Oct 2026) and improved since.
 
+**Live: [fra.130-61-13-205.sslip.io](https://fra.130-61-13-205.sslip.io)**, a new forecast every hour.
+
 > [!NOTE]
 > This is the improved version. The hackathon submission is the [v1.0-hackathon release](https://github.com/jonassneu/fraalliance-hackmeck/releases/tag/v1.0-hackathon) and stays unchanged in [`submission/`](submission/).
 
@@ -44,7 +46,7 @@ The start page says in plain words what people ask first: which way planes fly n
   <img src="assets/screenshots/live-3d.png" alt="3D view of Frankfurt Airport: the runways in use, landing paths over the numbered towns, a panel with the switch, wind and Runway 18 status, and the 48-hour timeline" width="100%">
 </p>
 
-The charts page is the same forecast as one dense screen for planners; the 3D view shows it on the airport. All three pages are rebuilt every hour from the newest forecast. `node web/check.mjs` loads the charts and the 3D view at six window sizes, light and dark, and checks layout, contrast and wording. The hackathon version runs offline: open [`submission/dashboard.html`](submission/dashboard.html).
+The charts page is the same forecast as one dense screen for planners; the 3D view shows it on the airport. All three pages are rebuilt every hour from the newest forecast and are online at [fra.130-61-13-205.sslip.io](https://fra.130-61-13-205.sslip.io). `node web/check.mjs` loads the charts and the 3D view at six window sizes, light and dark, and checks layout, contrast and wording. The hackathon version runs offline: open [`submission/dashboard.html`](submission/dashboard.html).
 
 ## Set it up
 
