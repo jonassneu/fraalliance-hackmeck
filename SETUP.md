@@ -32,7 +32,7 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 ```
 
 ```bat
-git clone --branch v2.1 https://github.com/jonassneu/fraalliance-hackmeck.git
+git clone --branch v2.2 https://github.com/jonassneu/fraalliance-hackmeck.git
 cd fraalliance-hackmeck
 .\install.cmd
 ```
@@ -40,7 +40,7 @@ cd fraalliance-hackmeck
 **Linux and macOS:**
 
 ```bash
-git clone --branch v2.1 https://github.com/jonassneu/fraalliance-hackmeck.git
+git clone --branch v2.2 https://github.com/jonassneu/fraalliance-hackmeck.git
 cd fraalliance-hackmeck
 ./install.sh
 ```
@@ -65,7 +65,7 @@ Test forecast with blend-v2 (live inputs; nothing is issued) ...
 
 If the test fails, the network access above is the usual cause. The very first test forecast on a new Windows machine took 5 minutes in our test and 7 seconds from then on; the installer waits up to 15 minutes.
 
-Without internet access to GitHub, download `fra-forecast-models-v2.0.tar.gz` from the [release page](https://github.com/jonassneu/fraalliance-hackmeck/releases/tag/v2.0) by other means, then run `./install.sh --bundle path/to/fra-forecast-models-v2.0.tar.gz` (Windows: `.\install.cmd --bundle ...`). The checksum is checked the same way. The model files of v2.1 are those of v2.0.
+Without internet access to GitHub, download `fra-forecast-models-v2.0.tar.gz` from the [release page](https://github.com/jonassneu/fraalliance-hackmeck/releases/tag/v2.0) by other means, then run `./install.sh --bundle path/to/fra-forecast-models-v2.0.tar.gz` (Windows: `.\install.cmd --bundle ...`). The checksum is checked the same way. The model files of v2.2 are those of v2.0.
 
 ## Run
 
@@ -179,7 +179,7 @@ schtasks /End /TN "FRA Forecast"
 schtasks /Delete /TN "FRA Forecast" /F
 ```
 
-`site/` is rebuilt every hour, so discarding its local changes before an update loses nothing. Releases up to v2.1 also had a charts page and a 3D view; after an update the next hourly run removes their files. `data/` holds this installation's record and is never touched by git. Copy `data/archive` elsewhere to keep it (`ops.serve --backup DIR` does this every hour).
+`site/` is rebuilt every hour, so discarding its local changes before an update loses nothing; the installer then draws the page again from this installation's newest forecast. Releases up to v2.1 also had a charts page and a 3D view; after an update the next hourly run removes their files. `data/` holds this installation's record and is never touched by git. Copy `data/archive` elsewhere to keep it (`ops.serve --backup DIR` does this every hour).
 
 ## Before operational use
 

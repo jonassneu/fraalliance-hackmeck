@@ -3,6 +3,8 @@
     python tests/check_install.py             forecast files, run log, pages; starts the web server for a moment
     python tests/check_install.py --service   the pages of the background service, which is already running
     python tests/check_install.py --loop      the long-running service fires its hourly steps on schedule
+    python tests/check_install.py --updated   after the update steps of SETUP.md: the page shows this installation's
+                                              newest forecast again, and the pages of the old site are not there
 """
 
 import csv
@@ -50,6 +52,21 @@ def check_page_text():
     if 'charset="utf-8"' not in text.lower() and "charset=utf-8" not in text.lower():
         fail("index.html does not declare UTF-8")
     print(f"index.html: valid UTF-8, {len(text)} characters, {sum(ord(c) > 127 for c in text)} non-ASCII")
+
+
+def check_updated():
+    import re
+    newest = sorted((ARCHIVE / "issued").glob("forecast_*.csv"))[-1]
+    hour = datetime.strptime(newest.stem.split("_")[1], "%Y%m%dT%H").replace(tzinfo=timezone.utc)
+    text = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+    m = re.search(r'"issue":"([^"]+)"', text)
+    shown = datetime.fromisoformat(m.group(1)) if m else None
+    if shown != hour:
+        fail(f"the page shows the forecast of {shown}, the newest issued one is {hour:%Y-%m-%d %H:%M} UTC ({newest.name})")
+    left = [n for n in ("charts.html", "airport3d.html", "model.html") if (ROOT / "site" / n).exists()]
+    if left:
+        fail(f"pages of the old site are still in site/: {left}")
+    print(f"after the update the page shows {newest.name}; no pages of the old site")
 
 
 def check_pages(port, wait_s):
@@ -101,6 +118,8 @@ def main():
     if "--loop" in sys.argv:
         check_loop()
         return
+    if "--updated" in sys.argv:
+        return check_updated()
     if "--service" in sys.argv:
         check_pages(8080, 90)
         if not (ROOT / "data" / "service.log").exists():

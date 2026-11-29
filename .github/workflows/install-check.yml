@@ -60,7 +60,7 @@ jobs:
           git fetch --tags
           git checkout "$GITHUB_SHA"
           if [ "$RUNNER_OS" = Windows ]; then cmd //c "install.cmd --no-test"; else ./install.sh --no-test; fi
-          test -z "$(git status --short --untracked-files=no site)"
+          uv run --no-sync python tests/check_install.py --updated
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v7

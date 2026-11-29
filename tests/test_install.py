@@ -146,6 +146,24 @@ def test_task_account_falls_back_to_the_name(monkeypatch):
     assert root.find(f"{TASK_NS}Principals/{TASK_NS}Principal/{TASK_NS}UserId").text == "AIR&PORT\\ops"
 
 
+def test_an_update_redraws_the_page_from_the_newest_forecast(target, monkeypatch, capsys):
+    calls = []
+
+    def run(cmd, **kw):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout="wrote site/index.html", stderr="")
+    monkeypatch.setattr(install.subprocess, "run", run)
+    assert install.rebuild_page() is None and not calls            # a first installation has issued nothing yet
+    issued = target / "data" / "archive" / "issued"
+    issued.mkdir(parents=True)
+    for name in ("forecast_20261129T11.csv", "forecast_20261129T12.csv", "forecast_20261128T23.csv"):
+        (issued / name).write_text("x")
+    assert install.rebuild_page() == issued / "forecast_20261129T12.csv"
+    assert calls[0][1:3] == ["-m", "fra.dashboard"] and calls[0][3].endswith("forecast_20261129T12.csv")
+    monkeypatch.setattr(install.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout="", stderr="boom"))
+    assert install.rebuild_page() is None and "next hourly run" in capsys.readouterr().out   # reported, not fatal
+
+
 def test_web_types_do_not_depend_on_the_machine():
     assert serve.Handler.extensions_map[".js"] == "text/javascript"
     assert serve.Handler.extensions_map[".json"] == "application/json"

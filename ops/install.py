@@ -132,6 +132,27 @@ def test_forecast(variant):
     return json.loads(line.split(" ", 1)[1]).get(variant)
 
 
+def rebuild_page():
+    """An update replaces site/index.html with the snapshot in the repository. Draw this installation's newest
+    forecast again, so the page does not show an older one until the next hourly run. Nothing to do on a first
+    installation. Returns the forecast file used, or None."""
+    issued = sorted((DATA / "archive" / "issued").glob("forecast_*.csv"))
+    if not issued:
+        return None
+    env = {**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "PYTHONUTF8": "1"}
+    try:
+        r = subprocess.run([sys.executable, "-m", "fra.dashboard", str(issued[-1])], cwd=ROOT, env=env,
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=300)
+        err = (r.stderr or r.stdout or "").strip().splitlines()[-1:] if r.returncode else None
+    except (OSError, subprocess.SubprocessError) as ex:
+        err = [f"{type(ex).__name__}: {ex}"]
+    if err is not None:
+        print(f"The page was not rebuilt ({' '.join(err)[:200]}); the next hourly run does it.")
+        return None
+    print(f"The page shows this installation's newest forecast ({issued[-1].name}).")
+    return issued[-1]
+
+
 def describe(res):
     od = res["od_now"]
     side = {25: "west", 7: "east"}.get(od, "?")
@@ -299,6 +320,7 @@ def main(argv=None):
                 print(f"    {c}")
     reg = json.loads((DATA / "archive" / "variants.json").read_text())
     champ = next(v["name"] for v in reg["variants"] if v.get("role") == "champion" and v.get("enabled", True))
+    rebuild_page()
 
     if not a.no_test:
         print(f"\nTest forecast with {champ} (live inputs; nothing is issued) ...")
