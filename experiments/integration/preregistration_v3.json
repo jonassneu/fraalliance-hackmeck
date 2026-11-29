@@ -1,0 +1,44 @@
+{
+ "written_utc": "2026-11-29T01:37:36+00:00",
+ "variant": "blend-v3",
+ "role": "exploratory challenger (not part of the primary holdout comparison of preregistration.json)",
+ "what": "blend-now (blend-v2 started from the direction flown in the issue hour, preregistration_now.json) with one more rule: every night hour (local 23, 0-4) takes P(OD 25) of the last hour before its night in the same forecast (the 22:00 hour); a night already running at the issue time takes the decision model's value, which starts from the flown state and stays frozen until 05:00 (fra.nighthold). Next change, P(change within 48 h) and the change window are recomputed from the held probabilities with the same rule as blend-v2. Runway 18 is blend-v2's, unchanged. Same model files as blend-now.",
+ "why": "between 23:00 and 05:00 local time almost nothing flies, so the label of those hours is by definition the direction of the last evening hour. The decision model keeps the state frozen through the night; the logistic model does not and drifts with the forecast wind. On issued-as-if forecasts of three periods (experiments/longlead/REPORT.md; P1 2024-08-12..2025-10-31, P2 2025-11-01..2026-05-31, long test 2026-06-01..2026-10-30) the hold alone changes the Brier score over all leads by -0.0015 [-0.0025, -0.0005], -0.0010 [-0.0025, +0.0004] and -0.0021 [-0.0036, -0.0008], accuracy by +0.09, +0.07 and +0.26 points. Together with the issue-hour state (this variant against the official design): Brier -0.0025 [-0.0035, -0.0015], -0.0019 [-0.0036, -0.0004], -0.0027 [-0.0043, -0.0013]; accuracy +0.27 [+0.04, +0.49], +0.19 [-0.15, +0.54], +0.37 [+0.04, +0.74] points.",
+ "caveat": "the hold was found by looking at errors by hour of day on those three periods; it was not registered before. It has no free parameter and follows from the label definition, but only live forecasts issued after registration decide.",
+ "artifacts": {
+  "model": "data/archive/models/blend-now/model.pkl",
+  "model_sha256": "62f6886e8fd0b99308e60065ef33f909d0162b6d87b4b4f85dfc8b23c0bf6701",
+  "model_radar": "data/archive/models/blend-v2/model.pkl",
+  "model_radar_sha256": "e67b55b9c6a71b17b1cff5da473abb34e90ebba2a50fc03b141ad5358695198b",
+  "decision": "data/archive/models/blend-v2/decision_model.pkl",
+  "decision_sha256": "a9e3f00f42096caf62681a051cdb9e3d8d505b198dacef69e1cfdd0f97d331e7",
+  "library": "data/archive/models/blend-v2/library/MANIFEST.json"
+ },
+ "code": {
+  "entry": "fra.nighthold:forecast",
+  "runtime": "2026-11-29-v3-r1 (ops.runtime snapshot of 2026-11-29-now-r1 with only fra/nighthold.py added)",
+  "files_sha256": {
+   "fra/nighthold.py": "df097cc65c7bc17dad23bb585c73b7c3314f11a1fa55bf3b18612c7625f7a884",
+   "fra/blendnow.py": "91e020c976256172b0283474608ab5342b7018f787dc8a6c5fadf58294426a7d",
+   "fra/nowstate.py": "d8791e8384b6573731be70118d4c236b4809479b021cb604201a881188ddd6b3"
+  }
+ },
+ "not_in_the_variant": {
+  "wind_at_100_m_in_the_decision_arm": "registered in experiments/longlead/PLAN.json before any score; the primary comparison on P1 was Brier -0.0006 [-0.0015, +0.0002] over all leads, so it did not pass (point estimates +0.06 to +0.11 accuracy points on the three periods)",
+  "learned_wind_correction": "an out-of-sample correction of the ECMWF wind to the airport's measured wind cut the tailwind error by 11 % and changed nothing in the direction forecast (experiments/longlead/REPORT.md)",
+  "blend_weight": "a logit weight of 0.4 instead of 0.5 was looked at and not adopted (better on P2, worse on the long test)"
+ },
+ "evaluation": {
+  "sample": "official issue hours after the first shadow forecast of blend-v3 where both blend-v3 and blend-v2 issued (experiments/longlead/live_verdict.py; fra.scoring reports leads 1/6/24/48 as for every challenger)",
+  "primary": "all leads 1-48 pooled: Brier of blend-v3 minus blend-v2 and the accuracy difference, paired day-block bootstrap (3-day blocks, as the holdout scoring)",
+  "secondary": [
+   "blend-v3 minus blend-now on the night valid hours (the hold in isolation) and on the day hours (must be zero by construction)",
+   "leads 13-48 pooled against blend-v2: no loss",
+   "share of flights with the direction right in the next 24 h (fra.scoring flights block): not lower than blend-v2",
+   "Runway 18 probabilities equal to blend-v2's on common issue hours (by construction)"
+  ],
+  "first_look": "4 weeks after the first shadow forecast; if the primary Brier CI includes 0, extend to 8 weeks and decide then",
+  "decision": "candidate for the official forecast only if the primary Brier CI is entirely below 0, accuracy over all leads is not lower, and neither Brier nor accuracy at leads 13-48 is significantly worse; any switch is the owner's decision and happens after the main holdout verdict, never during it"
+ },
+ "frozen": "no retraining and no change of fra.nighthold, fra.blendnow, fra.nowstate or the model files until the decision"
+}

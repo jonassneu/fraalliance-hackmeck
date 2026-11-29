@@ -70,5 +70,13 @@
   "change": "new shadow variant blend-now (the blend started from the direction flown in the issue hour, read from live aircraft positions) registered after the holdout start, pre-registered in experiments/integration/preregistration_now.json before its first forecast; it runs in its own runtime; champion, existing variants and their comparison unchanged",
   "effect": "none on the official forecast or on the pre-registered comparisons",
   "why": "experiments/nowstate/REPORT.md: the 2 h old flown state costs about 1 percentage point of accuracy at leads 1-3 on the long test"
+ },
+ {
+  "id": "A10",
+  "time_utc": "2026-11-29T01:37:36+00:00",
+  "topic": "exploratory challenger blend-v3",
+  "change": "new shadow variant blend-v3 (blend-now with the night hours held at the last evening hour's probability, fra.nighthold) registered after the holdout start, pre-registered in experiments/integration/preregistration_v3.json before its first forecast; it runs in its own runtime; champion, existing variants and their comparison unchanged",
+  "effect": "none on the official forecast or on the pre-registered comparisons",
+  "why": "experiments/longlead/REPORT.md: the logistic half of the blend drifts during the night-ban hours, in which the label cannot change; holding those hours lowers the Brier score over all leads on three test periods"
  }
 ]

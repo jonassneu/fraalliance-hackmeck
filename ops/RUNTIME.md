@@ -62,8 +62,9 @@ What every issued forecast records (`.csv` / `.json` / `.features.parquet`):
 | `2026-11-29-wave2-r9`, `-r10` | r8 + `fra/scoring.py`, `fra/dashboard.py`: live record per flight (next 24 h / 25-48 h), quoted on the dashboard | (previous) |
 | `2026-11-29-wave2-r11` (current) | r10 + `fra/dashboard.py`, `fra/scene3d.py`: the 3D view quotes the same live figure and takes its page tabs from `fra.siteui.PAGES` (new `web/dist/app.js`) | blend-v2, logit-v2, blend-hist12 |
 | `2026-11-29-now-r1` | r10 + `fra/nowstate.py`, `fra/blendnow.py` and the lag pass-through in `fra/blend.py`, `fra/decision.py` | blend-now |
+| `2026-11-29-v3-r1` | `2026-11-29-now-r1` + `fra/nighthold.py` | blend-v3 |
 
-Forecast modules are byte-identical from r3 to r11; `2026-11-29-now-r1` is used by its own variant only.
+Forecast modules are byte-identical from r3 to r11; `2026-11-29-now-r1` and `2026-11-29-v3-r1` are each used by their own variant only.
 
 ## Commands
 
@@ -128,9 +129,10 @@ scipy versions), `prereg` (per variant: forecast-module sha256 equal to the regi
 | hackathon | challenger | 2026-10-31-wave1 | fra.predict:forecast | model 863661b237f8 |
 | blend-hist12 | challenger (exploratory, since 3 Nov) | 2026-11-29-wave2-r11 | fra.blend:forecast | blend-v2 with the decision model trained on 2014-2026, decision 070ebc062ffe; `experiments/integration/preregistration_hist12.json` |
 | blend-now | challenger (exploratory, since 29 Nov) | 2026-11-29-now-r1 | fra.blendnow:forecast | blend-v2 started from the direction flown in the issue hour (live aircraft positions, `fra/nowstate.py`); logit 62f6886e8fd0, `model_radar` e67b55b9c6a7 for the fallback, decision and library as blend-v2; `experiments/integration/preregistration_now.json` |
+| blend-v3 | challenger (exploratory, since 29 Nov) | 2026-11-29-v3-r1 | fra.nighthold:forecast | blend-now with the night-ban hours held at the last evening hour's probability (`fra/nighthold.py`); model files as blend-now; `experiments/integration/preregistration_v3.json` |
 
-blend-now needs the position archive of `ops/opensky_archive.py` (every 5 minutes). When the archive has a gap it
-returns blend-v2's forecast for that hour, flagged `now_ok = False` in the issued file.
+blend-now and blend-v3 need the position archive of `ops/opensky_archive.py` (every 5 minutes). When the archive has a gap they
+start from the radar state as blend-v2 does, flagged `now_ok = False` in the issued file.
 
 `models.library` is a frozen, read-only copy of the Part B analogue-library inputs:
 `ifs_runs.parquet`, `ifs_runs_backfill.parquet`, `icon_runs.parquet`, `metar_full.parquet`. `fra.blend` loads it via

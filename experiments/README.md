@@ -43,6 +43,7 @@ Each folder has a README with the details, its scripts, and a `results/` folder 
 | [`multimodel/`](multimodel) | Does a wind centre from nine weather models help? | The wind forecast gets 6 % better, the direction forecast does not (Brier −0.0001, not significant). Not adopted. |
 | [`replication/`](replication) | Does the blend's gain hold on data never used for design? | Yes: 446 days, Aug 2024 – Oct 2025, Brier 0.046 vs 0.052 for the logistic model alone. Per-lead weights and four decision-model variants did not help. |
 | [`nowstate/`](nowstate) | Does it help to know the direction flown right now instead of two hours ago? | Yes, in the first three hours: 96.1 → 97.2 % at leads 1–3 h on the long test, nothing beyond 12 h. Live aircraft positions give that state (320 of 320 checked hours right). Runs as shadow variant `blend-now`. |
+| [`longlead/`](longlead) | What is left to gain at long lead times? | With the wind known perfectly this model family reaches 95.0–95.5 % of hours; the gap to today is weather-forecast error that 100 m wind and a learned wind correction do not close. One structural gain: holding the night-ban hours at the last evening value. Runs with the issue-hour state as shadow variant `blend-v3` (+0.2 to +0.4 points over all leads on three test periods). |
 
 Each folder has a `REPORT.md` with method, numbers and the exact commands.
 

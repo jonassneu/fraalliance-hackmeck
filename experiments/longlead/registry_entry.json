@@ -1,0 +1,20 @@
+{
+ "name": "blend-v3",
+ "role": "challenger",
+ "runtime": "2026-11-29-v3-r1",
+ "entry": "fra.nighthold:forecast",
+ "models": {
+  "model": "data/archive/models/blend-now/model.pkl",
+  "model_radar": "data/archive/models/blend-v2/model.pkl",
+  "decision": "data/archive/models/blend-v2/decision_model.pkl",
+  "library": "data/archive/models/blend-v2/library/MANIFEST.json"
+ },
+ "sha256": "62f6886e8fd0",
+ "models_sha256": {
+  "model_radar": "e67b55b9c6a7",
+  "decision": "a9e3f00f4209",
+  "library": "d38e3f72b613"
+ },
+ "timeout_s": 240,
+ "note": "exploratory: blend-now (the blend started from the direction flown in the issue hour) with the night hours held at the last evening hour's probability (fra.nighthold); pre-registered in experiments/integration/preregistration_v3.json"
+}
