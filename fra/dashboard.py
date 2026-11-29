@@ -3022,7 +3022,8 @@ def render_3d(path, months=None):
             .replace("__FORECAST__", json.dumps(fcj, separators=(",", ":")))
             .replace("__COPY__", json.dumps(siteui.COPY, separators=(",", ":")))
             .replace("__META__", siteui.meta("3D view · FRA Runway Direction Forecast"))
-            .replace("__STYLE__", json.dumps(dict(siteui.STYLE, footer_lines=list(siteui.footer_lines(months))), separators=(",", ":")))
+            .replace("__STYLE__", json.dumps(dict(siteui.STYLE, footer_lines=list(siteui.footer_lines(months)),
+                                                 pages=[list(x) for x in siteui.PAGES]), separators=(",", ":")))
             .replace("__BUNDLE__", scene3d.BUNDLE.read_text().replace("</script", "<\\/script")))
     out = SITE / "airport3d.html"
     write_atomic(out, siteui.snap_type(html))
@@ -3041,10 +3042,11 @@ def render(path):
         (SITE / "og.png").write_bytes(og.read_bytes())
     try:
         out3d = render_3d(path, backtest_months(d))
-        if out3d:  # the same backtest numbers as the dashboard, for the 3D view's track-record line
+        if out3d:  # the same live record and backtest numbers as the dashboard, for the 3D view's accuracy line
             h = Path(out3d).read_text(encoding="utf-8")
             q = json.dumps(dict(quality=d.get("quality")), separators=(",", ":")).replace("</", "<\\/")
-            write_atomic(Path(out3d), h.replace("<script>window.FRA_SCENE=", f"<script>window.FRA_QUALITY={q}.quality;window.FRA_SINCE={json.dumps(d.get('since'))};window.FRA_PGWIN={json.dumps(dict(run=d.get('run'), win=d.get('pgwin') or []))};window.FRA_TRAFFIC={json.dumps(d.get('traffic'))};window.FRA_SCENE=", 1))
+            lv = json.dumps(d.get("live") or {}, separators=(",", ":")).replace("</", "<\\/")
+            write_atomic(Path(out3d), h.replace("<script>window.FRA_SCENE=", f"<script>window.FRA_QUALITY={q}.quality;window.FRA_LIVE={lv};window.FRA_SINCE={json.dumps(d.get('since'))};window.FRA_PGWIN={json.dumps(dict(run=d.get('run'), win=d.get('pgwin') or []))};window.FRA_TRAFFIC={json.dumps(d.get('traffic'))};window.FRA_SCENE=", 1))
     except (SystemExit, Exception) as e:  # the 3D view needs the data/osm cache + web bundle
         print(f"3D view not rebuilt: {e}")
     return out, d

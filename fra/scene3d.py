@@ -420,7 +420,7 @@ def render(fc):
             .replace("__FORECAST__", json.dumps(fcj, separators=(",", ":")))
             .replace("__COPY__", json.dumps(siteui.COPY, separators=(",", ":")))
             .replace("__META__", siteui.meta("3D view · FRA Runway Direction Forecast"))
-            .replace("__STYLE__", json.dumps(siteui.STYLE, separators=(",", ":")))
+            .replace("__STYLE__", json.dumps(dict(siteui.STYLE, pages=[list(x) for x in siteui.PAGES]), separators=(",", ":")))
             .replace("__BUNDLE__", BUNDLE.read_text().replace("</script", "<\\/script")))
     SITE.mkdir(exist_ok=True)
     out = SITE / "airport3d.html"

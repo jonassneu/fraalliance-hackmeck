@@ -142,7 +142,7 @@ function renderIssued() {
   const age = Math.max(0, Math.round((Date.now() - Date.parse(state.run.issue)) / 6e4)), ageS = age < 60 ? `${age}\u202fmin ago` : age < 48 * 60 ? `${Math.round(age / 60)}\u202fh ago` : `${Math.round(age / 1440)} days ago`;
   const iss = new Date(state.run.issue), today = fmtDay.format(iss) === fmtDay.format(new Date());
   const nx = new Date(Math.ceil((Date.now() - 18e5 + 1) / 36e5) * 36e5 + 18e5); // the archive job runs every hour at :30, as on the dashboard
-  $('issued-t').parentElement.querySelector('.frs').innerHTML = `<span class="fw">Forecast issued </span><span class="fi">Issued </span><b>${today ? '' : `<span class="fw">${fmtDay.format(iss)}, </span><span class="fi">${fmtDay.format(iss).split(' ')[0]} </span>`}${fmtHM(iss)}</b><span class="fw"> · next <b>${fmtHM(nx)}</b></span>${age < 90 ? ' · live' : ''}`; // "live" on phones too // one template on both pages // the age in the tooltip, as on the dashboard
+  $('issued-t').parentElement.querySelector('.frs').innerHTML = `<span class="fw">Forecast issued </span><span class="fi">Issued </span><b>${today ? '' : `<span class="fw">${fmtDay.format(iss)}, </span><span class="fi">${fmtDay.format(iss).split(' ')[0]} </span>`}${fmtHM(iss)}</b><span class="fw"> · next <b>${fmtHM(nx)}</b></span>${age < 90 ? '<span class="lv"> · live</span>' : ''}`; // "live" on phones too (with three or more page tabs the dot alone says it there) // one template on both pages // the age in the tooltip, as on the dashboard
   $('issued-t').parentElement.title = `${T.issued} ${fmtRun.format(iss)}, ${ageS}`;
   $('livedot').className = age < 90 ? 'ok' : 'old';
 }
@@ -1191,7 +1191,7 @@ hud.className = 'hud';
 hud.innerHTML = `
   <div class="scrim top"></div><div class="scrim bottom"></div>
   <header class="panel pbar"><a class="pbrand" href="index.html">${(window.FRA_STYLE || {}).logo || ''}Runway Direction Forecast<span>Frankfurt Airport</span></a>
-    <nav class="ptabs" aria-label="Pages"><a href="index.html">Dashboard</a><a aria-current="page">3D view</a></nav>
+    <nav class="ptabs" aria-label="Pages">${((window.FRA_STYLE || {}).pages || [['forecast', 'index.html', 'Dashboard'], ['3d', 'airport3d.html', '3D view']]).map(([k, h, t]) => k === '3d' ? `<a aria-current="page">${t}</a>` : `<a href="${h}">${t}</a>`).join('')}</nav>
     <div class="prun"><i id="livedot"></i><span class="frs"></span><b id="issued-t" hidden></b></div>
     <button class="pthm" id="b-thm" title="Light / dark theme" aria-label="Light / dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
     <div class="ptz" role="group" aria-label="Time zone"><button data-v="Europe/Berlin" aria-pressed="true" id="tzl3">Local</button><button data-v="UTC" aria-pressed="false">UTC</button></div></header>
@@ -1256,15 +1256,21 @@ hud.innerHTML = `
 `;
 app.appendChild(hud);
 const $ = id => document.getElementById(id);
-{ // one accuracy line from the backtest the dashboard uses (window.FRA_QUALITY); omitted when it is missing
+// the live record per flight, as the dashboard quotes it (window.FRA_LIVE, fra.scoring `flights`): flights in the next
+// 24 h whose direction was forecast right, over the forecasts issued live in the last 30 days; null until enough are scored
+const LIVE24 = (() => { const w = ((window.FRA_LIVE || {}).windows || {})['30d'], f = w && w.flights && w.flights['1-24'], ok = v => v !== null && v !== undefined;
+  return f && f.n_flights > 0 && ok(f.acc) && w.n_scored_issues >= 24 ? { acc: `${(f.acc * 100).toFixed(1)}\u202f%`, prog: ok(f.prog) ? `${(f.prog * 100).toFixed(1)}\u202f%` : null } : null; })();
+{ // one accuracy line: the live record per flight (LIVE24), else the backtest the dashboard uses (window.FRA_QUALITY); omitted when both are missing
   const R = ((window.FRA_QUALITY || {}).od25 || []).filter(r => r.acc !== null && r.acc !== undefined), r24 = R.find(r => r.lead === 24);
   const beats = R.length && R.every(r => r.prog !== null && r.prog !== undefined && r.acc > r.prog);
   const ti = (window.FRA_QUALITY || {}).test_info, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const a0 = ti && new Date(ti.start), b0 = ti && new Date(a0.getTime() + ti.days * 864e5), per = ti ? `backtest ${MON[a0.getUTCMonth()]}–\u2060${MON[b0.getUTCMonth()]}\u00a0${b0.getUTCFullYear()}` : '';
   const pc = v => Math.round(v * 100), rng = a => { const lo = Math.min(...a), hi = Math.max(...a); return lo === hi ? `${lo}` : `${lo}–${hi}`; }, hasP = R.length && R.every(r => r.prog !== null && r.prog !== undefined);
-  $('acc').innerHTML = R.length ? `<div class="pstat"><div class="kv"><span>Hours correct</span><b>${rng(R.map(r => pc(r.acc)))}\u202f%${hasP ? ` <small>· official <em>${rng(R.map(r => pc(r.prog)))}\u202f%</em></small>` : ''}</b></div></div>` : ''; // one row; the gain is under Details
+  $('acc').innerHTML = LIVE24 ? `<div class="pstat"><div class="kv"><span>Flights right, next 24\u202fh</span><b>${LIVE24.acc}${LIVE24.prog ? ` <small>· official <em>${LIVE24.prog}</em></small>` : ''}</b></div></div>`
+    : R.length ? `<div class="pstat"><div class="kv"><span>Hours correct</span><b>${rng(R.map(r => pc(r.acc)))}\u202f%${hasP ? ` <small>· official <em>${rng(R.map(r => pc(r.prog)))}\u202f%</em></small>` : ''}</b></div></div>` : ''; // one row; the gain is under Details
   if ($('pdetx') && R.length && hasP) $('pdetx').innerHTML = `${rng(R.map(r => Math.round((1 - (1 - r.acc) / (1 - r.prog)) * 100)))}\u202f% fewer wrong hours than the official forecast, ${Math.min(...R.map(r => r.lead))}–${Math.max(...R.map(r => r.lead))}\u202fh ahead.`;
-  $('acc').title = R.map(r => `${r.lead} h ahead: ${Math.round(r.acc * 100)}% right (official ${Math.round(r.prog * 100)}%)`).join('\n');
+  $('acc').title = LIVE24 ? 'Live record: every hourly forecast is stored before the outcome is known, then scored against the direction actually flown. Each flight counts once per forecast that covered its hour; hours without traffic carry no weight.'
+    : R.map(r => `${r.lead} h ahead: ${Math.round(r.acc * 100)}% right (official ${Math.round(r.prog * 100)}%)`).join('\n');
 }
 $('b-key').onclick = () => { const on = !app.classList.contains('keyon'); app.classList.toggle('keyon', on); $('b-key').setAttribute('aria-expanded', on); requestAnimationFrame(resize); };
 $('b-more').onclick = () => { const on = !app.classList.contains('sheet'); app.classList.toggle('sheet', on); $('b-more').setAttribute('aria-expanded', on); };
@@ -1794,7 +1800,7 @@ function setHour(i, force) {
       const Rq = ((window.FRA_QUALITY || {}).od25 || []).filter(r => r.acc !== null && r.acc !== undefined), pc = v => Math.round(v * 100), rg = a => (Math.min(...a) === Math.max(...a) ? `${Math.min(...a)}` : `${Math.min(...a)}–${Math.max(...a)}`);
       const since = window.FRA_SINCE ? `since ${fmtDay.format(new Date(window.FRA_SINCE))}, ${fmtHM(new Date(window.FRA_SINCE))}${heldFor()}` : ''; // the kicker as on every other page and width // the dashboard phone's order: eyebrow, answer, outlook, proof, problem, official warning
       $('sumbar').innerHTML = `<div class="sb0">${!isNowHour() ? `Frankfurt · <span class="nw">forecast for ${new Intl.DateTimeFormat('en-GB', { timeZone: TZ, weekday: 'short' }).format(new Date(h.t))} ${fmtHM(new Date(h.t))}</span>` : `${T.now}${since ? ` · <span class="nw">${since}</span>` : ''}`}</div><div class="sb1${!isNowHour() && isNight(h) ? ' nbh' : ''}"><b class="dbadge" style="--dc:${h.od === 25 ? HEX.west : HEX.east}" data-d="${h.od === 25 ? '25' : '07'}">${h.od === 25 ? '25' : '07'}</b><span class="nw">${isNowHour() ? `flies ${h.od === 25 ? 'West' : 'East'}\u00a0${ARROW_SVG2(h.od === 25 ? 'w' : 'e')}` : (/^\d\d (.*)$/.exec(heroWord || '') || [0, ''])[1]}</span></div><div class="sb2">${$('outl').innerHTML.replace(/ expected (<span class="nw">)/, ' · $1')}</div>`
-        + `<details class="sbx"${app.classList.contains('sbopen') ? ' open' : ''}><summary>Details</summary>` + (Rq.length ? `<div class="sb3">Right <b>${rg(Rq.map(r => pc(r.acc)))}\u202f%</b> of hours · official <em>${rg(Rq.map(r => pc(r.prog)))}\u202f%</em></div>` : '')
+        + `<details class="sbx"${app.classList.contains('sbopen') ? ' open' : ''}><summary>Details</summary>` + (LIVE24 ? `<div class="sb3">Right for <b>${LIVE24.acc}</b> of flights, next 24\u202fh${LIVE24.prog ? ` · official <em>${LIVE24.prog}</em>` : ''}</div>` : Rq.length ? `<div class="sb3">Right <b>${rg(Rq.map(r => pc(r.acc)))}\u202f%</b> of hours · official <em>${rg(Rq.map(r => pc(r.prog)))}\u202f%</em></div>` : '')
         + `<div class="sb4">The direction switches at short notice when the wind turns, so airlines and ground crews can't plan for it.</div>${$('disl').hidden ? '' : `<div class="sb5">${$('disl').innerHTML}</div>`}</details>`;
       { const sm = $('sumbar').querySelector('.sbx>summary'), o2 = $('sumbar').querySelector('.sb1'); if (sm && o2) { const o0 = $('sumbar').querySelector('.sb0'); sm.style.top = `${Math.max(o2.offsetTop + (o2.offsetHeight - (sm.offsetHeight || 24)) / 2, o0 ? o0.offsetTop + o0.offsetHeight + 2 : 0)}px`; } } // Details sits on the headline row, right-aligned, never on the kicker line; the outlook runs full width
       { const d = $('sumbar').querySelector('.sbx'); if (d) d.ontoggle = () => { app.classList.toggle('sbopen', d.open); requestAnimationFrame(resize); }; } // phones: proof, problem and the official line behind a toggle, so the map keeps its room

@@ -645,7 +645,7 @@ const designProbe = () => {
     // 3D desktop: the map key exactly as wide as the info card above it (one left and one right edge)
     if (document.getElementById('app') && W >= 640 && window.__fra) { const k = document.getElementById('mapkey'), rl = document.querySelector('.rail'); if (vis(k) && rl && !rl.contains(k) && (Math.abs(R(k).left - R(rl).left) > 1.5 || Math.abs(R(k).right - R(rl).right) > 1.5)) out.push(`the map key spans x=${Math.round(R(k).left)}-${Math.round(R(k).right)}, the info card x=${Math.round(R(rl).left)}-${Math.round(R(rl).right)}`); }
     // one name for the accuracy figure: the 3D card's row says "Hours correct", as the dashboard's label does
-    { const r = [...document.querySelectorAll('#acc .kv > span')].find(vis); if (r && r.textContent.trim() !== 'Hours correct') out.push(`the 3D accuracy row is named "${r.textContent.trim()}" (the dashboard says "Hours correct")`);
+    { const r = [...document.querySelectorAll('#acc .kv > span')].find(vis); if (r && !/^(Hours correct|Flights right, next 24\u202fh)$/.test(r.textContent.trim())) out.push(`the 3D accuracy row is named "${r.textContent.trim()}" (the dashboard says "Hours correct" for the backtest and "flights, next 24 h" for the live record)`);
       const d = [document.getElementById('trust'), document.getElementById('trustph')].find(vis); if (d && !/^(Hours correct|Forecast right for)\b/.test(d.textContent.trim())) out.push(`the dashboard's trust line "${d.textContent.trim().slice(0, 30)}" does not start "Hours correct" (backtest) or "Forecast right for" (live record, per flight)`); } /* round 11: the trust line (was the hero's accuracy label) */
   }
   // round 11: the operator's view. The accuracy card in a detail view, the hero's Runway 18 block, no repeated facts in the
@@ -794,7 +794,7 @@ const withDetails = async (page, tag) => {
   const has = await page.evaluate(() => { const d = document.querySelector('.rail .pdet'); if (!d || !d.querySelector('summary').getBoundingClientRect().width) return false; d.querySelector('summary').click(); return d.open; });
   if (!has) return [];
   await page.waitForTimeout(400); const out = [];
-  if (!(await page.evaluate(() => { const r = [...document.querySelectorAll('#acc .kv > span')].find(e => e.getBoundingClientRect().width); return r && r.textContent.trim() === 'Hours correct'; }))) out.push(`${tag}: Details open, but no "Hours correct" row`);
+  if (!(await page.evaluate(() => { const r = [...document.querySelectorAll('#acc .kv > span')].find(e => e.getBoundingClientRect().width); return r && /^(Hours correct|Flights right, next 24\u202fh)$/.test(r.textContent.trim()); }))) out.push(`${tag}: Details open, but no accuracy row ("Hours correct" or "Flights right, next 24 h")`);
   await page.evaluate(() => document.querySelector('.rail .pdet summary').click()); await page.waitForTimeout(300); return out; };
 // the darkest pixel of an element against the mean of the same spot with it hidden (WebGL map behind it, halo and scrims included)
 const contrastOnMap = async (page, sel) => {

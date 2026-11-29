@@ -1533,4 +1533,10 @@ body.card .hint3,body.bare .hint3{display:none}
 @media (min-width:640px){
   #app:not(.keyfree) .rail .hero{padding-bottom:12px!important}
 }
+/* phones with three or more page tabs: the tabs and the issue time share one row, so both get the small size and the word "live" is left to the green dot */
+@media (max-width:639px){
+  .pbar:has(.ptabs a:nth-child(3)) .ptabs a{padding:3px 6px!important;font-size:13px}
+  .pbar:has(.ptabs a:nth-child(3)) .prun{font-size:13px}
+  .pbar:has(.ptabs a:nth-child(3)) .prun .lv{display:none}
+}
 `;
