@@ -92,6 +92,26 @@ def live_ifs_runs(issue, timeout=(5, 30)):
     raise RuntimeError(f"ecmwf_ifs single runs unavailable: {errors}")
 
 
+LIVE_H = 2  # an issue hour is forecast from live inputs for this long, as in fra.blend.decision_forecast
+
+
+def is_past(issue, now=None):
+    """True if the issue hour is forecast from the archives, False if from live inputs. A run belongs to the hour it
+    started in: one that starts shortly before the full hour, or is held up by timeouts, is still live when the clock
+    has moved on (with 1 h here, such a run fell back to archives that a fresh installation does not have)."""
+    now = pd.Timestamp.now("UTC") if now is None else now
+    return bool(issue < now - pd.Timedelta(hours=LIVE_H))
+
+
+def stitched_run(issue, runs=None):
+    """The stitched live forecast (singleruns.live_run) standing in for the run the archive rule picks for `issue`:
+    init = newest 6-hourly cycle <= issue - 6 h. live_run() labels it by the clock, which is the same cycle unless
+    a 6-hourly cycle began after the issue hour; the features of that hour would then all be missing."""
+    runs = singleruns.live_run() if runs is None else runs
+    init = (issue - pd.Timedelta(hours=6)).floor("6h")
+    return runs.assign(init=init, lead_h=((runs["valid"] - init).dt.total_seconds() / 3600).astype(int))
+
+
 def forecast(issue=None, od_now=None, rwy18_now=None, hours=48):
     issue = pd.Timestamp(issue, tz="UTC") if issue else pd.Timestamp.now("UTC").floor("h")
     obs, od_obs, _ = current_state(issue)
@@ -102,18 +122,24 @@ def forecast(issue=None, od_now=None, rwy18_now=None, hours=48):
 
     valid = pd.date_range(issue + pd.Timedelta(hours=1), periods=hours, freq="h")
     leads = list(range(1, hours + 1))
-    past = issue < pd.Timestamp.now("UTC") - pd.Timedelta(hours=1)
+    past = is_past(issue)
     runs = None
     if singleruns.ARCHIVE.exists() and past:
         # past issue time (e.g. jury test day): use the archived run that was available then
         runs = pd.read_parquet(singleruns.ARCHIVE)
         d = singleruns.asof_features(pd.DatetimeIndex([issue]), leads).set_index("valid").reindex(valid)
+        missing = [name for name, there in ((singleruns.UPPER_ARCHIVE.name, "tw25_100m" in d),
+                                            ("forecasts.parquet", (DATA / "forecasts.parquet").exists())) if not there]
+        if missing:  # an installation from the release bundle has the model files, not the weather archives
+            raise RuntimeError(f"issue {issue:%Y-%m-%d %H:%M} UTC is in the past; that needs the weather archives "
+                               f"(data/{', data/'.join(missing)} missing). Without them only the current hour "
+                               f"can be forecast.")
     elif singleruns.ARCHIVE.exists():  # same model (ECMWF IFS) and run as training; one fetch for all ECMWF features
         try:
             runs = live_ifs_runs(issue)
         except Exception as ex:  # single-runs API down: the stitched live forecast rather than losing the hour
             print("exact IFS run unavailable, using the stitched live forecast:", str(ex)[:160])
-            runs = singleruns.live_run()
+            runs = stitched_run(issue)
             DS.LIVE_FETCHES.append(dict(model="ecmwf_ifs_stitched", user="logit", issue=str(issue), fallback=True,
                                         used_init=str(runs["init"].iloc[0]) if "init" in runs else None))
         d = singleruns._features(runs, pd.DatetimeIndex([issue]), leads).set_index("valid").reindex(valid)

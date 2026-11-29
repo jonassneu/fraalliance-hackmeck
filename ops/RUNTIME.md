@@ -69,6 +69,8 @@ What every issued forecast records (`.csv` / `.json` / `.features.parquet`):
 
 Forecast modules are byte-identical from r3 to r17; `2026-11-29-now-r1` and `2026-11-29-v3-r1` are each used by their own variant only.
 
+Since 29 Nov the repository's `fra/predict.py` is one fix ahead of these runtimes: a run that is still going when the clock passes the full hour keeps its live inputs (an issue hour stays live for two hours, as in `fra/blend.py`), and a past hour asked of an installation without the weather archives fails with a clear message. A forecast issued on time is the same. The live runtimes stay as registered during the holdout.
+
 ## Commands
 
 ```
