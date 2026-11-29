@@ -22,7 +22,7 @@ def main(issue=None):
     report.main()
     for f in [csv, DATA / f"forecast_{tag}.png", DATA / "eval.csv", DATA / "changetime_eval.csv"]:
         shutil.copy(f, OUT / f.name)
-    shutil.copy(DATA.parent / "site" / "index.html", OUT / "dashboard.html")
+    shutil.copy(DATA.parent / "site" / "charts.html", OUT / "dashboard.html")
     if (DATA.parent / "site" / "airport3d.html").exists():  # the dashboard's live 3D view
         shutil.copy(DATA.parent / "site" / "airport3d.html", OUT / "airport3d.html")
     shutil.copy(DATA.parent / "MODEL_CARD.md", OUT / "MODEL_CARD.md")

@@ -1191,7 +1191,7 @@ hud.className = 'hud';
 hud.innerHTML = `
   <div class="scrim top"></div><div class="scrim bottom"></div>
   <header class="panel pbar"><a class="pbrand" href="index.html">${(window.FRA_STYLE || {}).logo || ''}Runway Direction Forecast<span>Frankfurt Airport</span></a>
-    <nav class="ptabs" aria-label="Pages">${((window.FRA_STYLE || {}).pages || [['forecast', 'index.html', 'Dashboard'], ['3d', 'airport3d.html', '3D view']]).map(([k, h, t]) => k === '3d' ? `<a aria-current="page">${t}</a>` : `<a href="${h}">${t}</a>`).join('')}</nav>
+    <nav class="ptabs" aria-label="Pages">${((window.FRA_STYLE || {}).pages || [['forecast', 'charts.html', 'Charts'], ['3d', 'airport3d.html', '3D view']]).map(([k, h, t]) => k === '3d' ? `<a aria-current="page">${t}</a>` : `<a href="${h}">${t}</a>`).join('')}</nav>
     <div class="prun"><i id="livedot"></i><span class="frs"></span><b id="issued-t" hidden></b></div>
     <button class="pthm" id="b-thm" title="Light / dark theme" aria-label="Light / dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
     <div class="ptz" role="group" aria-label="Time zone"><button data-v="Europe/Berlin" aria-pressed="true" id="tzl3">Local</button><button data-v="UTC" aria-pressed="false">UTC</button></div></header>

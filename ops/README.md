@@ -115,7 +115,7 @@ run has taken 25 min (the unit's `TimeoutStartSec` is 45 min for the chain).
 | 4. forecasts | Open-Meteo live API: `ecmwf_ifs`, `icon_d2`, `icon_eu` (10 m wind + gusts, 80/100/120 m wind) and the ECMWF ensemble (`ensemble-api`, 50 members + control), 4 days | `data/archive/forecasts/<model>/YYYYMMDDTHH.json.gz` = raw response + retrieval time + the model run metadata (init, availability, modification time). The ensemble is saved only when its run changed |
 | 4b. shadow | every enabled challenger, in its own frozen runtime and process, same issue hour (not issued if the official forecast of the hour is older than 20 min) | `data/archive/issued_shadow/<variant>/forecast_YYYYMMDDTHH.*` |
 | 5. radar | INAA FANOMOS radar tracks (`fra.labels.classify`; one INAA slot per request, slot wait <= 120 s), hours from 2026-10-30 12 UTC within the last 36 h whose window ended >= 100 min ago and that are not yet in the counts; at most 6 requests and 8 min per run, stop after 2 consecutive failures. **Re-check**: every stored hour is fetched once more when its window ended >= 6 h ago (3 per run) | counts **appended** to `data/inaa_counts.csv` (forward hours only), raw KML `data/archive/radar/YYYY/MM/<hour start>.kml.gz`. A re-check that finds MORE movements appends a corrected row (`fra.labels.load_counts` keeps the last row of an hour) and replaces the KML; fewer movements are only logged (`data/archive/radar_recheck.json`, `runs.jsonl`) |
-| 6. site | `python -m fra.dashboard <new forecast>` when a new forecast was issued | `site/index.html`, `site/airport3d.html` (the 3D view embeds the hackathon runs plus the newest 24 issued runs) |
+| 6. site | `python -m fra.dashboard <new forecast>` when a new forecast was issued | `site/index.html` (start page), `site/charts.html`, `site/airport3d.html` (the 3D view embeds the hackathon runs plus the newest 24 issued runs) |
 
 Rules that keep the record honest:
 
@@ -229,7 +229,7 @@ uv run python -m fra.scoring --dry-run       # live record without writing
 uv run python -m fra.alerts --no-notify      # alerts without a desktop notification
 uv run python -m ops.backup                  # copy of the record to ~/fra-archive-backup
 uv run python -m ops.retrain --dry-run       # weekly retrain, dry
-node ops/check_site.mjs site/index.html /tmp/shot.png   # headless check of the page (JS errors, alerts, live record)
+node ops/check_site.mjs site/charts.html /tmp/shot.png  # headless check of the charts page (JS errors, alerts, live record)
 uv run python -m http.server 8000 --directory site      # http://localhost:8000/ (polls alerts.json, live_record.json)
 ```
 

@@ -12,7 +12,7 @@ const pngMean = buf => { let o = 8, w, h, ct; const idat = []; while (o < buf.le
   const m = [0, 0, 0]; for (let i = 0; i < w * h; i++) for (let k = 0; k < 3; k++) m[k] += px[i * bpp + k] / (w * h); return m; };
 const lumN = c => { const v = c.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
 const TAGS = [], WEST = [], NIGHTRO = [], TAGBG = [], TAGBGD = [], HDR = {}, TLH = {};
-const PAGES = ['index.html', 'airport3d.html'], SIZES = [[1440, 900], [390, 844], [1280, 800], [1600, 900], [1366, 768], [1920, 1080]], OVER = [[1280, 800], [1600, 900], [390, 844], [1366, 768]];
+const PAGES = ['charts.html', 'airport3d.html'], SIZES = [[1440, 900], [390, 844], [1280, 800], [1600, 900], [1366, 768], [1920, 1080]], OVER = [[1280, 800], [1600, 900], [390, 844], [1366, 768]];
 // clipped text (an element whose own text is wider than its box and overflow is not visible), and a timeline plot that runs past its card's bottom padding
 const overflowProbe = () => {
   const out = [], vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
@@ -818,7 +818,7 @@ for (const pg of PAGES) for (const [w, h] of SIZES) {
   await page.goto(new URL(`../site/${pg}`, import.meta.url).href);
   await page.waitForTimeout(pg.includes('3d') ? 3000 : 1200);
   errors.push(...(await page.evaluate(designProbe)).map(m => `${pg} ${w}: ${m}`));
-  if (pg === 'index.html') errors.push(...await withDialog(page, `${pg} ${w}`, OVER.some(([ow, oh]) => ow === w && oh === h) ? [designProbe, overflowProbe] : [designProbe]));
+  if (pg === 'charts.html') errors.push(...await withDialog(page, `${pg} ${w}`, OVER.some(([ow, oh]) => ow === w && oh === h) ? [designProbe, overflowProbe] : [designProbe]));
   else if (w >= 640) errors.push(...await withDetails(page, `${pg} ${w}`));
   if (w === 1440) { // round 11: what a Runway 18 closure moves and the switch instant, the same on both pages
     const v = await page.evaluate(() => [(document.querySelector('#r18h .r18i, #r18-s .r18i')?.textContent.match(/\u2248(\d+) departures/) || [])[1] || null, (document.querySelector('#subhead .sh1 .nw, #outl .nw')?.textContent || '').trim() || null]);
@@ -912,7 +912,7 @@ for (const pg of PAGES) for (const [w, h] of SIZES) {
   if (blank) errors.push(`${pg} ${w}: the answer did not render`);
   await page.close();
 }
-for (const [pg, w, h, kind] of [['index.html', 1440, 900, 'west'], ['airport3d.html', 1440, 900, 'west'], ['airport3d.html', 390, 844, 'night'], ['airport3d.html', 1440, 900, 'westpin'], ['airport3d.html', 390, 844, 'westpin'], ['index.html', 390, 844, 'night'], ['index.html', 390, 844, 'westpin'], ['index.html', 390, 844, 'title'], ['airport3d.html', 390, 844, 'title'], ['index.html', 1440, 900, 'night'], ['airport3d.html', 1440, 900, 'night']]) { // states the main pass misses: a West hour hovered, a night hour pinned on the phone
+for (const [pg, w, h, kind] of [['charts.html', 1440, 900, 'west'], ['airport3d.html', 1440, 900, 'west'], ['airport3d.html', 390, 844, 'night'], ['airport3d.html', 1440, 900, 'westpin'], ['airport3d.html', 390, 844, 'westpin'], ['charts.html', 390, 844, 'night'], ['charts.html', 390, 844, 'westpin'], ['charts.html', 390, 844, 'title'], ['airport3d.html', 390, 844, 'title'], ['charts.html', 1440, 900, 'night'], ['airport3d.html', 1440, 900, 'night']]) { // states the main pass misses: a West hour hovered, a night hour pinned on the phone
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   page.on('pageerror', e => errors.push(`${pg} ${w} ${kind}: pageerror ${e.message}`));
   await page.goto(new URL(`../site/${pg}`, import.meta.url).href); await page.waitForTimeout(pg.includes('3d') ? 3000 : 1200);
@@ -942,7 +942,7 @@ for (const [pg, w, h, kind] of [['index.html', 1440, 900, 'west'], ['airport3d.h
 for (const pg of PAGES) for (const [dw, dh] of [[1440, 900], [390, 844]]) { // dark mode encodings: faded vs confident >= 3:1, bars under the wash >= 2:1
   const page = await browser.newPage({ viewport: { width: dw, height: dh } });
   await page.goto(new URL(`../site/${pg}?theme=dark`, import.meta.url).href); await page.waitForTimeout(pg.includes('3d') ? 3000 : 1200);
-  if (pg === 'index.html') errors.push(...(await withDialog(page, `${pg} ${dw} dark`, [designProbe])));
+  if (pg === 'charts.html') errors.push(...(await withDialog(page, `${pg} ${dw} dark`, [designProbe])));
   errors.push(...(await page.evaluate(() => { const out = [];
     const col = c => { let m = /rgba?\(([^)]+)\)/.exec(c || ''); if (m) { const p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; } m = /color\(srgb ([^)]+)\)/.exec(c || ''); if (m) { const p = m[1].split(/[ \/]+/).filter(Boolean).map(Number); return [p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 ? p[3] : 1]; } return null; };
     const lum = c => { const v = c.slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }, cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
@@ -976,11 +976,11 @@ for (const W of ['390', '1440']) { const g = NIGHTRO.filter(t => t[0].endsWith('
 { const v = new Set(TAGS.map(t => t[1])); if (v.size > 1) errors.push(`the official windows differ: ${TAGS.map(t => `${t[0]}: ${t[1] || '(none)'}`).join('; ')}`); }
 for (const pg of PAGES) { const v = LIVE.filter(t => t[0] === pg && t[2] !== null); if (new Set(v.map(t => t[2])).size > 1) errors.push(`${pg}: the header's live status differs by width: ${v.map(t => `${t[1]}: ${t[2] ? 'live' : '-'}`).join(', ')}`); }
 if (R18LEG.size > 1) errors.push(`the Runway 18 legend item is worded differently: ${[...R18LEG].map(n => `"${n}"`).join(', ')}`);
-{ const a = CTRL['index.html'], b = CTRL['airport3d.html']; if (a && b && (a.h !== b.h || a.r !== b.r || !b.ring)) errors.push(`the 3D run picker (${b.h} px, radius ${b.r}${b.ring ? ', track' : ', no track'}) differs from the zoom pills (${a.h} px, radius ${a.r})`); }
+{ const a = CTRL['charts.html'], b = CTRL['airport3d.html']; if (a && b && (a.h !== b.h || a.r !== b.r || !b.ring)) errors.push(`the 3D run picker (${b.h} px, radius ${b.r}${b.ring ? ', track' : ', no track'}) differs from the zoom pills (${a.h} px, radius ${a.r})`); }
 { const v = R18RNG.map(t => t[1]); if ((v.some(x => !x) && v.some(x => x)) || new Set(v).size > 1) errors.push(`the Runway 18 status differs between the pages: ${R18RNG.map(t => `${t[0]}: "${t[1] || ''}"`).join('; ')}`); }
-{ const a = TLH['index.html'], b = TLH['airport3d.html']; if (!a || !b) errors.push('the timeline card header was not measured on both pages'); else { for (const p of ['base']) for (const [pg, v] of [['index.html', a], ['airport3d.html', b]]) if (Math.abs(v[p]) > 1) errors.push(`${pg}: the readout sits ${v[p].toFixed(1)} px off the timeline title's baseline (inline when it fits)`);
+{ const a = TLH['charts.html'], b = TLH['airport3d.html']; if (!a || !b) errors.push('the timeline card header was not measured on both pages'); else { for (const p of ['base']) for (const [pg, v] of [['charts.html', a], ['airport3d.html', b]]) if (Math.abs(v[p]) > 1) errors.push(`${pg}: the readout sits ${v[p].toFixed(1)} px off the timeline title's baseline (inline when it fits)`);
   for (const p of ['left', 'top', 'gap']) if (Math.abs(a[p] - b[p]) > 1.5) errors.push(`the timeline card header differs between the pages: ${p} ${a[p].toFixed(1)} vs ${b[p].toFixed(1)} px`); } } // round 13
-{ const a = HDR['index.html'], b = HDR['airport3d.html']; if (a && b) for (const k of ['rule', 'brand', 'tab', 'upd']) if (a[k] !== null && b[k] !== null && Math.abs(a[k] - b[k]) > 0.5) errors.push(`the header's ${k === 'rule' ? 'bottom rule' : k + ' baseline'} sits at y=${a[k].toFixed(1)} on the dashboard, y=${b[k].toFixed(1)} on the 3D view (1440 x 900)`); }
+{ const a = HDR['charts.html'], b = HDR['airport3d.html']; if (a && b) for (const k of ['rule', 'brand', 'tab', 'upd']) if (a[k] !== null && b[k] !== null && Math.abs(a[k] - b[k]) > 0.5) errors.push(`the header's ${k === 'rule' ? 'bottom rule' : k + ' baseline'} sits at y=${a[k].toFixed(1)} on the dashboard, y=${b[k].toFixed(1)} on the 3D view (1440 x 900)`); }
 { const v = R18MOVE.map(t => t[1]); if ((v.some(x => !x) && v.some(x => x)) || new Set(v).size > 1) errors.push(`what a Runway 18 closure moves differs between the pages: ${R18MOVE.map(t => `${t[0]}: ${t[1] ? `\u2248${t[1]} departures an hour` : '(not said)'}`).join('; ')}`); }
 { const v = SWT.map(t => t[1]); if ((v.some(x => !x) && v.some(x => x)) || new Set(v).size > 1) errors.push(`the switch instant is written differently: ${SWT.map(t => `${t[0]}: "${t[1] || ''}"`).join('; ')}`); }
 if (R18NAME.size > 1) errors.push(`Runway 18 is named differently: ${[...R18NAME].map(n => `"${n}"`).join(', ')}`);

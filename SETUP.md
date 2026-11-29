@@ -1,6 +1,6 @@
 # Setting up the forecast
 
-This guide installs the forecast on your own machine. The machine then issues a new 48 h forecast for Frankfurt's operating direction and Runway 18 every hour, and serves the dashboard and the 3D view.
+This guide installs the forecast on your own machine. The machine then issues a new 48 h forecast for Frankfurt's operating direction and Runway 18 every hour, and serves the start page, the charts and the 3D view.
 
 Installing takes about a minute. No training and no historical data are needed: the release ships the frozen model files, about 7 MB, which produce exactly the forecasts of the live system.
 
@@ -115,7 +115,8 @@ At minute 50 it tries again if the forecast of the hour is missing, for example 
 
 | | Where |
 | --- | --- |
-| Dashboard | `http://<host>:8080/`: direction now, next change, Runway 18, the next 48 hours, alerts, live record |
+| Start page | `http://<host>:8080/`: which way planes fly now, the next change, the next 48 hours hour by hour, Runway 18, how often the forecast was right |
+| Charts | `http://<host>:8080/charts.html`: the same forecast as one dense screen, with alerts and the live record |
 | 3D view | `http://<host>:8080/airport3d.html` |
 | Forecast of each hour, machine-readable | `data/archive/issued/forecast_YYYYMMDDTHH.csv`: per hour ahead, P(OD 25), P(Runway 18 open), the predicted direction, certainty and next change. Next to it: `.json` (inputs and model used) and `.features.parquet` (the exact model input) |
 | Alerts | `site/alerts.json`: a switch expected within 12 h; Runway 18 at risk within 24 h |

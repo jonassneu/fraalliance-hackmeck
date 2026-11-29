@@ -60,11 +60,14 @@ What every issued forecast records (`.csv` / `.json` / `.features.parquet`):
 | `2026-11-28-wave2-r6` | r5 + `fra/scoring.py`: time-zone-naive times accepted (the live record had stopped updating) | (previous) |
 | `2026-11-28-wave2-r7`, `-r8` | r6 with the published site files (`fra/dashboard.py`, `fra/scene3d.py`, `fra/siteui.py`) | (previous) |
 | `2026-11-29-wave2-r9`, `-r10` | r8 + `fra/scoring.py`, `fra/dashboard.py`: live record per flight (next 24 h / 25-48 h), quoted on the dashboard | (previous) |
-| `2026-11-29-wave2-r11` (current) | r10 + `fra/dashboard.py`, `fra/scene3d.py`: the 3D view quotes the same live figure and takes its page tabs from `fra.siteui.PAGES` (new `web/dist/app.js`) | blend-v2, logit-v2, blend-hist12 |
+| `2026-11-29-wave2-r11` | r10 + `fra/dashboard.py`, `fra/scene3d.py`: the 3D view quotes the same live figure and takes its page tabs from `fra.siteui.PAGES` (new `web/dist/app.js`) | (previous) |
+| `2026-11-29-wave2-r12` .. `-r15` | r11 + `fra/simplepage.py` (new), `fra/dashboard.py`, `fra/siteui.py`: the start page `site/index.html`; the charts move to `site/charts.html`. r13 to r15 replace `fra/simplepage.py` only (next update time, the hours on one time axis, map, live record by lead time) | (previous) |
+| `2026-11-29-wave2-r16` | r15 + `fra/simplepage.py`: two columns on wide screens, the night marked in the hours | (previous) |
+| `2026-11-29-wave2-r17` (current) | r16 + `fra/dashboard.py`: the charts page keeps its switch time (the first hour in the other direction) when the live feed of the same forecast arrives | blend-v2, logit-v2, blend-hist12 |
 | `2026-11-29-now-r1` | r10 + `fra/nowstate.py`, `fra/blendnow.py` and the lag pass-through in `fra/blend.py`, `fra/decision.py` | blend-now |
 | `2026-11-29-v3-r1` | `2026-11-29-now-r1` + `fra/nighthold.py` | blend-v3 |
 
-Forecast modules are byte-identical from r3 to r11; `2026-11-29-now-r1` and `2026-11-29-v3-r1` are each used by their own variant only.
+Forecast modules are byte-identical from r3 to r17; `2026-11-29-now-r1` and `2026-11-29-v3-r1` are each used by their own variant only.
 
 ## Commands
 
@@ -123,11 +126,11 @@ scipy versions), `prereg` (per variant: forecast-module sha256 equal to the regi
 
 | Variant | Role | Runtime | Entry | Models / pins |
 | --- | --- | --- | --- | --- |
-| blend-v2 | champion | 2026-11-29-wave2-r11 | fra.blend:forecast | model e67b55b9c6a7, decision a9e3f00f4209, library (`models/blend-v2/library/MANIFEST.json`) d38e3f72b613 |
-| logit-v2 | challenger | 2026-11-29-wave2-r11 | fra.predict:forecast | model e67b55b9c6a7 |
+| blend-v2 | champion | 2026-11-29-wave2-r17 | fra.blend:forecast | model e67b55b9c6a7, decision a9e3f00f4209, library (`models/blend-v2/library/MANIFEST.json`) d38e3f72b613 |
+| logit-v2 | challenger | 2026-11-29-wave2-r17 | fra.predict:forecast | model e67b55b9c6a7 |
 | logit-v1 | challenger | 2026-10-31-wave1-r2 | fra.predict:forecast | model d152a9b32edb |
 | hackathon | challenger | 2026-10-31-wave1 | fra.predict:forecast | model 863661b237f8 |
-| blend-hist12 | challenger (exploratory, since 3 Nov) | 2026-11-29-wave2-r11 | fra.blend:forecast | blend-v2 with the decision model trained on 2014-2026, decision 070ebc062ffe; `experiments/integration/preregistration_hist12.json` |
+| blend-hist12 | challenger (exploratory, since 3 Nov) | 2026-11-29-wave2-r17 | fra.blend:forecast | blend-v2 with the decision model trained on 2014-2026, decision 070ebc062ffe; `experiments/integration/preregistration_hist12.json` |
 | blend-now | challenger (exploratory, since 29 Nov) | 2026-11-29-now-r1 | fra.blendnow:forecast | blend-v2 started from the direction flown in the issue hour (live aircraft positions, `fra/nowstate.py`); logit 62f6886e8fd0, `model_radar` e67b55b9c6a7 for the fallback, decision and library as blend-v2; `experiments/integration/preregistration_now.json` |
 | blend-v3 | challenger (exploratory, since 29 Nov) | 2026-11-29-v3-r1 | fra.nighthold:forecast | blend-now with the night-ban hours held at the last evening hour's probability (`fra/nighthold.py`); model files as blend-now; `experiments/integration/preregistration_v3.json` |
 

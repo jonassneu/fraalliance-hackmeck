@@ -1,4 +1,4 @@
-"""Shared look of the site pages (fra.dashboard -> index.html).
+"""Shared look of the charts page and the 3D view (fra.dashboard -> charts.html, airport3d.html).
 
 Quiet on purpose: IBM Plex Sans with tabular figures, graphite neutrals, white cards on #f1f1ef, hairlines
 instead of boxes; runway numbers are drawn as painted designators on asphalt. Colour is reserved for data (07 East navy, 25 West teal, the official forecast orange, the tailwind limit red) plus one accent for
@@ -77,7 +77,8 @@ LOGO = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 14.5h17v5h-17
         'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')  # one path: a runway and the direction arrow; crisp at any size
 
 
-PAGES = [("forecast", "index.html", "Dashboard"), ("3d", "airport3d.html", "3D view")]
+# the start page (fra.simplepage -> index.html) links to these; the brand in their header leads back to it
+PAGES = [("forecast", "charts.html", "Charts"), ("3d", "airport3d.html", "3D view")]
 
 # one hatch for the night ban on both pages: the dashboard as --hatch-bg, the 3D view as window.FRA_STYLE
 HATCH = dict(css="repeating-linear-gradient(135deg,{c} 0 1.5px,transparent 1.5px 4.5px)", light="rgba(255,255,255,.4)", dark="rgba(255,255,255,.5)")  # dark: light stripes, ~3:1 on the navy bar
@@ -167,7 +168,7 @@ def bar(current, right=""):
     """Top bar: brand, page nav (current page highlighted), optional controls on the right."""
     nav = "".join(f'<a href="#" aria-current="page">{t}</a>' if k == current else f'<a href="{h}">{t}</a>' for k, h, t in PAGES)
     brand = f"{LOGO}Runway Direction Forecast<span>Frankfurt Airport</span>"
-    brand = f'<div class="brand">{brand}</div>' if current == "forecast" else f'<a class="brand" href="index.html">{brand}</a>'
+    brand = f'<a class="brand" href="index.html">{brand}</a>'   # home is the start page
     nav = f'<nav class="nav" aria-label="Pages">{nav}</nav>' if len(PAGES) > 1 else ""
     return f'<header class="topbar">{brand}{nav}<div class="topbar-r">{right}</div></header>'
 

@@ -17,7 +17,7 @@ import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 ARCHIVE = ROOT / "data" / "archive"
-PAGES = {"/": "text/html", "/airport3d.html": "text/html", "/alerts.json": "application/json"}
+PAGES = {"/": "text/html", "/charts.html": "text/html", "/airport3d.html": "text/html", "/alerts.json": "application/json"}
 
 
 def fail(msg):

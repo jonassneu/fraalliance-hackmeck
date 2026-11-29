@@ -1,4 +1,5 @@
-"""Jury dashboard "Runway Operations" -> site/index.html (plus the 3D view site/airport3d.html via fra.scene3d).
+"""The site: the charts page site/charts.html, the start page site/index.html (fra.simplepage) and the 3D view
+site/airport3d.html (fra.scene3d). This module holds the charts page and the payload all three are built from.
 
     uv run python -m fra.dashboard [forecast_csv]      (default: newest data/forecast_*.csv)
 
@@ -2484,9 +2485,13 @@ async function pollLive() {
       const keep = sel >= 0 ? Date.parse(H[sel].t) : null, held = pin >= 0 ? Date.parse(H[pin].t) : null;
       const base = new Map(H0.map(h => [Date.parse(h.t), h]));
       H = d.forecast.map(r => { const b = base.get(Date.parse(r.t)) || {}; return { ...b, t: r.t, p25: r.p25, p18: r.p18, od: r.od, rule: r.rule }; });
+      const own = d.issue && Date.parse(d.issue) === Date.parse(D.issue);   // the feed of this page's own forecast: its switch time and window stand
       if (d.od_now) D.od_now = d.od_now;
       if (d.issue) D.issue = d.issue;
-      D.change = d.next_change ? { t: d.next_change, start: d.next_change, end: d.next_change } : null;
+      if (!own) {   // a newer forecast: the switch time is its first hour in the other direction, as in payload() and on the start page
+        const flip = d.next_change && H.find(h => h.od && h.od !== D.od_now);
+        D.change = d.next_change ? { t: flip ? flip.t : d.next_change, start: d.next_change, end: d.next_change } : null;
+      }
       if (d.p_change_48h !== undefined && d.p_change_48h !== null) D.p_change = d.p_change_48h;
       sel = keep === null ? -1 : idxOf(new Date(keep).toISOString());
       pin = held === null ? -1 : idxOf(new Date(held).toISOString());
@@ -2886,7 +2891,7 @@ if (location.protocol.startsWith('http')) { pollLive(); setInterval(pollLive, 30
 
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dashboard · FRA Runway Direction Forecast</title>__META__
+<title>Charts · FRA Runway Direction Forecast</title>__META__
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <script>try{const q=new URLSearchParams(location.search).get('theme'),t=['dark','light'].includes(q)?q:localStorage.getItem('fra-theme');document.documentElement.dataset.theme=t||'light'}catch{document.documentElement.dataset.theme='light'}</script>
@@ -2981,7 +2986,7 @@ def page(d):
     """The dashboard HTML for a payload() dict."""
     sw = lambda c: f'<i class="sw" style="background:var(--{c})"></i>'
     html = (PAGE.replace("__ISSUE__", pd.Timestamp(d["issue"]).strftime("%Y-%m-%d %H:%M UTC"))
-            .replace("__META__", siteui.meta("Dashboard · FRA Runway Direction Forecast")).replace("__FOOTER_LINES__", " ".join(f'<span class="fl">{t}</span>' for t in siteui.footer_lines(backtest_months(d))))
+            .replace("__META__", siteui.meta("Charts · FRA Runway Direction Forecast")).replace("__FOOTER_LINES__", " ".join(f'<span class="fl">{t}</span>' for t in siteui.footer_lines(backtest_months(d))))
             .replace("__BASE__", siteui.BASE_CSS).replace("__CSS__", CSS + "@media (min-width:900px){" + siteui.header_css(dict(bar=".topbar", brand=".brand", nav=".topbar .nav", icon=".topbar .icon", seg="#tz", upd=".upd", pill_bg="var(--card)", pill_sh="0 1px 2px rgba(20,20,22,.08),0 0 0 1px rgba(20,20,22,.05)", pill_ink="var(--ink)")) + ".topbar{margin-bottom:0}}")
             .replace("__BAR__", siteui.bar("forecast", BAR_RIGHT)).replace("__LAYOUT__", ICONS["layout"])
             .replace("__SW25__", sw("west")).replace("__SW07__", sw("east")).replace("__EXPAND__", ICONS["expand"])
@@ -3035,8 +3040,10 @@ def render(path):
     path = Path(path)
     d = payload(path)
     SITE.mkdir(exist_ok=True)
-    out = SITE / "index.html"
+    out = SITE / "charts.html"
     write_atomic(out, page(d))
+    from fra import simplepage                   # the start page: the answer in three lines and one ribbon
+    write_atomic(SITE / "index.html", simplepage.page(d))
     og = ROOT / "assets" / "screenshots" / "dashboard.png"
     if og.exists():  # the share image, next to the pages so a relative og:image works wherever site/ is served
         (SITE / "og.png").write_bytes(og.read_bytes())
