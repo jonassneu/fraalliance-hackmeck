@@ -29,10 +29,10 @@ For each of the next 48 hours the forecast gives the chance of each direction, t
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/dashboard.png" alt="Forecast dashboard: the direction flown now, the expected switch with its certainty, Runway 18 status, the next 48 hours with the chance of a switch, Runway 18 and headwind, and the flight paths" width="100%">
+  <img src="assets/screenshots/dashboard.png" alt="Forecast dashboard: the direction flown now, the expected switch with its certainty, the share of flights forecast right on the live record, Runway 18 status, the next 48 hours with the direction, the chance of West and the headwind, and the flight paths" width="100%">
 </p>
 
-The dashboard answers what an operations team asks first: which way Frankfurt flies now, when it is expected to switch and how sure that is, and whether Runway 18 is open, with how many departures move if it closes. The 48-hour chart shows the direction, the hourly chance of West, Runway 18 and the headwind against the limit; accuracy against the official forecast sits one click away. The 3D view shows the same forecast on the airport.
+The dashboard answers what an operations team asks first: which way Frankfurt flies now, when it is expected to switch and how sure that is, and whether Runway 18 is open, with how many departures move if it closes. The 48-hour chart shows the direction, the hourly chance of West, Runway 18 and the headwind against the limit. The line under the outlook quotes the live record, the share of flights in the next 24 h whose direction was forecast right; the comparison with the official forecast sits one click away. The 3D view shows the same forecast on the airport.
 
 Both pages are rebuilt every hour from the newest forecast, with alerts and the live record. `node web/check.mjs` loads them at six window sizes, light and dark, and checks layout, contrast and wording. The hackathon version runs offline: open [`submission/dashboard.html`](submission/dashboard.html).
 
@@ -64,6 +64,7 @@ Walk-forward test over 152 days, 1 Jun – 30 Oct 2026, scored against the direc
 - The next direction change is right 80 % of the time (prognosis 70 %, rules 62 %).
 - Weak spot: when the direction changes within the next hour, every method is right only 54–59 % of the time.
 - **Checked on data never used for design:** 446 days, Aug 2024 – Oct 2025, scored against the 12-year radar history. The forecast was right 96.4 / 93.8 / 92.8 / 91.5 % of the time at 1 / 6 / 24 / 48 h; the published prognosis 92.7 / 92.0 / 91.3 / 89.8 %. Brier score 0.046 vs 0.086. Scores vary with the season: monthly Brier from 0.015 (December) to 0.073 (July). Details: [experiments/replication](experiments/replication/REPORT.md).
+- **How far it can go:** with the wind known perfectly, the same models are right in 95.0–95.5 % of all hours up to 48 h ahead; this forecast reaches 93.1–94.5 %, depending on the period. From 05:00 to 17:00 local time it is already at that level. The rest is evening and night wind that no tested input forecast better, and the airport's own choice at 0–5 kt tailwind. Details: [experiments/longlead](experiments/longlead/REPORT.md).
 
 Details in the [model card](MODEL_CARD.md).
 
@@ -76,6 +77,8 @@ Details in the [model card](MODEL_CARD.md).
 | Last flown hour | Used before it is fully published | Used once fully published, as in live use |
 | Training labels | Sampled hours before the test weeks | Every hour since Feb 2026; 12 years collected for research |
 | Operation | Run by hand | Every hour from a frozen code snapshot, older versions alongside, alerts, a retry at :50 |
+| Checked live | Not yet | Every hourly forecast scored against the direction flown; the dashboard quotes the share of flights forecast right |
+| In test alongside | – | Two candidate versions: one starts from the direction flown right now (live aircraft positions), one also holds the night-ban hours at the last evening value |
 | Setup | Full data download and training | `./install.sh`: frozen model files from the release, a test forecast, an optional background service |
 
 ## Live record
@@ -91,7 +94,7 @@ The dashboard quotes the live record per flight: the share of flights in the nex
 - **Models.** A logistic regression on the last 120 days, averaged with an hour-by-hour decision model run along 200 simulated wind futures.
 - **Testing.** Only data available at forecast time, walk-forward week by week, confidence intervals from resampling whole days.
 
-About 120 variants were tried; see [experiments/](experiments/) and the [decision log](research/conclusion.md).
+About 150 variants were tried; see [experiments/](experiments/) and the [decision log](research/conclusion.md).
 
 ## Data
 
@@ -102,7 +105,8 @@ About 120 variants were tried; see [experiments/](experiments/) and the [decisio
 | Published prognosis | Umwelthaus INAA, as published each hour |
 | Observed weather | [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/request/download.phtml), METAR EDDF |
 | Airport geometry | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL |
-| Live aircraft | [The OpenSky Network](https://opensky-network.org/) |
+| Live aircraft | [The OpenSky Network](https://opensky-network.org/): the 3D view; positions archived every 5 minutes for the two real-time candidates |
+| Airport forecast (TAF) | [Aviation Weather Center](https://aviationweather.gov/data/api/), archived every hour since 29 Nov 2026; not used by the forecast yet |
 
 All public. Weather data by Open-Meteo.com (CC BY 4.0).
 
@@ -137,6 +141,8 @@ uv run python -m fra.changetime                # next-change evaluation -> data/
 # 3. Forecast and web pages
 uv run python -m fra.blend [ISSUE_UTC]         # official 48 h forecast (blend), printed, nothing written
 uv run python -m fra.predict [ISSUE_UTC]       # logistic model alone: 48 h forecast CSV + PNG
+uv run python -m fra.blendnow [ISSUE_UTC]      # candidate: started from the direction flown right now (needs the position archive)
+uv run python -m fra.nighthold [ISSUE_UTC]     # candidate blend-v3: the same, night-ban hours held at the last evening value
 uv run python -m fra.dashboard                 # site/index.html, site/airport3d.html
 node web/check.mjs                             # layout and contrast checks for both pages (after npm install in web/)
 uv run python -m fra.live &                    # optional: live aircraft + hourly forecast for the 3D view -> site/live.json
@@ -150,6 +156,8 @@ Live operation (the hourly job, the variants, the live record, alerts, backups):
 uv run python -m ops.runtime status            # which code issues the forecast + the last hourly runs
 systemctl --user start fra-archive.service     # one hourly run by hand (frozen code, as the timer)
 uv run python -m fra.scoring                   # live record -> data/archive/live_record.json
+uv run python -m ops.opensky_archive           # one snapshot of the aircraft around the airport (timer: every 5 minutes)
+uv run python -m ops.taf_archive               # the airport forecast (TAF), stored when it is new (timer: every hour)
 systemctl --user list-timers 'fra-*'           # the hourly timer
 ```
 
@@ -163,8 +171,8 @@ systemctl --user list-timers 'fra-*'           # the hourly timer
 | [`fra/`](fra) | The pipeline, one module per step (see below) |
 | [`install.sh`](install.sh), [`install.cmd`](install.cmd), [`SETUP.md`](SETUP.md) | Installation from a release and the setup guide |
 | [`ops/`](ops) | Live operation: installer (`install.py`), service (`serve.py`), release bundle (`release_bundle.py`), frozen runtimes, hourly job, variants, backups ([ops/README.md](ops/README.md), [ops/RUNTIME.md](ops/RUNTIME.md)) |
-| [`tests/`](tests) | Unit tests for the official decision rules, checked against the worked examples in the case |
-| [`experiments/`](experiments) | Walk-forward research harness, the four hackathon studies, and the studies since: long test (`eval_long`), decision model (`parta`), wind futures (`partb`), retests (`phase2`), the blend and holdout plan (`integration`), 12-year history (`history12`), more weather models (`multimodel`), the check on data never used for design (`replication`) |
+| [`tests/`](tests) | Unit tests: the official decision rules against the worked examples in the case, the live scoring, the real-time state rule, the night hold, the installer |
+| [`experiments/`](experiments) | Walk-forward research harness, the four hackathon studies, and the studies since: long test (`eval_long`), decision model (`parta`), wind futures (`partb`), retests (`phase2`), the blend and holdout plan (`integration`), 12-year history (`history12`), more weather models (`multimodel`), the check on data never used for design (`replication`), the direction flown right now (`nowstate`), what is left at long lead times (`longlead`) |
 | [`research/`](research) | Background research from the start of the day and the decision log |
 | [`submission/`](submission) | The package handed to the jury on 30 Oct 2026: 48 h forecast, dashboard, model card, evaluation tables |
 | [`site/`](site) | Generated web pages: dashboard (`index.html`), 3D view (`airport3d.html`) |
@@ -181,6 +189,7 @@ systemctl --user list-timers 'fra-*'           # the hourly timer
 | Features | `dataset.py` | One row per (issue time, lead time), using only data available at the issue time |
 | Models and evaluation | `train.py`, `decision.py`, `fcerror.py`, `blend.py`, `changetime.py`, `evalkit.py` | Logistic model, hour-by-hour decision model, simulated wind futures, the blend, next-change timing, walk-forward evaluation with confidence intervals |
 | Forecast | `predict.py`, `blend.py` | 48 h forecast, for now or any past issue time |
+| Candidates in test | `nowstate.py`, `blendnow.py`, `nighthold.py` | The direction flown right now from archived aircraft positions; the blend started from it; the night-ban hours held |
 | Live operation | `archive.py`, `scoring.py`, `alerts.py` | Hourly archive and forecast, live record, alerts |
 | Outputs | `dashboard.py`, `modelpage.py`, `scene3d.py`, `live.py`, `trackrecord.py`, `report.py`, `submit.py` | Dashboard, model page, 3D view, live feed, 14-day track record, model card, submission package |
 
@@ -189,7 +198,8 @@ systemctl --user list-timers 'fra-*'           # the hourly timer
 ## Limitations
 
 - The long test was also used for design; the live holdout is the clean test.
-- One summer and autumn so far, no winter test yet.
+- The long test covers one summer and autumn. Winters are covered only by the back-test on the radar history, with ECMWF alone.
+- A ceiling: with perfect wind the same models are right in about 95 % of hours. The rest is the choice at marginal tailwind, which wind data do not explain.
 - Runway 18 “closed” is a proxy: no southbound departures in a busy hour.
 
 ## Next steps
