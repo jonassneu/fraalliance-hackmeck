@@ -112,12 +112,19 @@ def unpack(bundle, force=False):
     return written, kept, conflicts
 
 
+TEST_TIMEOUT_S = 900
+
+
 def test_forecast(variant):
     """python -m fra.archive --smoke VARIANT -> the parsed SMOKE_RESULT of the variant (or None)."""
     env = {**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",
            "PYTHONUTF8": "1"}
-    r = subprocess.run([sys.executable, "-m", "fra.archive", "--smoke", variant], cwd=ROOT, env=env,
-                       capture_output=True, encoding="utf-8", errors="replace", timeout=600)
+    try:
+        r = subprocess.run([sys.executable, "-m", "fra.archive", "--smoke", variant], cwd=ROOT, env=env,
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=TEST_TIMEOUT_S)
+    except subprocess.TimeoutExpired:   # seen close to it: 5 minutes for the very first run on a Windows laptop
+        return dict(ok=False, error=f"no result within {TEST_TIMEOUT_S // 60} minutes. The first run on a new machine "
+                                    f"is the slowest one; run the installer again.")
     line = next((x for x in r.stdout.splitlines() if x.startswith("SMOKE_RESULT ")), None)
     if line is None:
         print(r.stdout[-3000:], r.stderr[-3000:], sep="\n")
@@ -161,9 +168,23 @@ WantedBy=default.target
 """
 
 
+def task_user():
+    """The account the task runs under, as its SID. A name put together from the environment is not reliable: in an
+    OpenSSH session on a machine outside a domain USERDOMAIN is WORKGROUP, and Task Scheduler refuses that account
+    ("No mapping between account names and security IDs was done")."""
+    try:
+        out = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, text=True, check=True).stdout
+        sid = out.strip().rsplit(",", 1)[-1].strip('"')
+        if sid.startswith("S-1-"):
+            return sid
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return f"{os.environ['USERDOMAIN']}\\{os.environ['USERNAME']}" if os.environ.get("USERDOMAIN") else getpass.getuser()
+
+
 def task_xml(host, port):
     """Task Scheduler definition: starts with the machine, no time limit, restarted a minute after a failure."""
-    user = f"{os.environ['USERDOMAIN']}\\{os.environ['USERNAME']}" if os.environ.get("USERDOMAIN") else getpass.getuser()
+    user = task_user()
     args = f'-m ops.serve --host {host} --port {port} --log "{SERVICE_LOG}"'
     return f"""<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -281,6 +302,7 @@ def main(argv=None):
 
     if not a.no_test:
         print(f"\nTest forecast with {champ} (live inputs; nothing is issued) ...")
+        print("  (seconds as a rule; the first run on a new machine can take a few minutes)", flush=True)
         res = test_forecast(champ)
         if not res or not res.get("ok"):
             print(f"  FAILED: {(res or {}).get('error', 'no result, see the output above')}")

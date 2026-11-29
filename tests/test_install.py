@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import subprocess
 import tarfile
 from datetime import datetime, timezone
 from xml.etree import ElementTree
@@ -112,15 +113,37 @@ def test_backup_copy_without_rsync(tmp_path):
     assert (dst / "issued" / "forecast_x.csv").read_text() == "22" and (dst / "keep.txt").exists()
 
 
+TASK_NS = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
+
+
+def _whoami(monkeypatch, stdout=None):
+    """`whoami /user /fo csv /nh` answers with `stdout`, or is not there at all."""
+    def run(cmd, **kw):
+        assert cmd[0] == "whoami"
+        if stdout is None:
+            raise FileNotFoundError("whoami")
+        return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
+    monkeypatch.setattr(install.subprocess, "run", run)
+
+
 def test_task_definition(monkeypatch):
+    sid = "S-1-5-21-1004336348-1177238915-682003330-1001"
+    _whoami(monkeypatch, f'"tower-pc\\ops user","{sid}"\n')
+    monkeypatch.setenv("USERDOMAIN", "WORKGROUP")    # an OpenSSH session on a machine outside a domain says this
+    monkeypatch.setenv("USERNAME", "ops user")
+    root = ElementTree.fromstring(install.task_xml("0.0.0.0", 8081))
+    assert root.find(f"{TASK_NS}Principals/{TASK_NS}Principal/{TASK_NS}UserId").text == sid   # not WORKGROUP\ops user
+    assert root.find(f"{TASK_NS}Settings/{TASK_NS}ExecutionTimeLimit").text == "PT0S"   # the default stops it after 3 days
+    args = root.find(f"{TASK_NS}Actions/{TASK_NS}Exec/{TASK_NS}Arguments").text
+    assert "--host 0.0.0.0 --port 8081" in args and "service.log" in args
+
+
+def test_task_account_falls_back_to_the_name(monkeypatch):
+    _whoami(monkeypatch)
     monkeypatch.setenv("USERDOMAIN", "AIR&PORT")
     monkeypatch.setenv("USERNAME", "ops")
-    root = ElementTree.fromstring(install.task_xml("0.0.0.0", 8081))
-    ns = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
-    assert root.find(f"{ns}Principals/{ns}Principal/{ns}UserId").text == "AIR&PORT\\ops"
-    assert root.find(f"{ns}Settings/{ns}ExecutionTimeLimit").text == "PT0S"   # the default would stop it after 3 days
-    args = root.find(f"{ns}Actions/{ns}Exec/{ns}Arguments").text
-    assert "--host 0.0.0.0 --port 8081" in args and "service.log" in args
+    root = ElementTree.fromstring(install.task_xml("127.0.0.1", 8080))
+    assert root.find(f"{TASK_NS}Principals/{TASK_NS}Principal/{TASK_NS}UserId").text == "AIR&PORT\\ops"
 
 
 def test_web_types_do_not_depend_on_the_machine():

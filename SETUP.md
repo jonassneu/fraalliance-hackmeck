@@ -54,6 +54,7 @@ It ends with a summary like this:
 
 ```
 Test forecast with blend-v2 (live inputs; nothing is issued) ...
+  (seconds as a rule; the first run on a new machine can take a few minutes)
   issue hour             2026-11-06T16:00:00+00:00
   current direction      OD 07 (east)
   P(OD 25 west) in 1 h   3.3 %
@@ -62,7 +63,7 @@ Test forecast with blend-v2 (live inputs; nothing is issued) ...
   Runway 18 open         at least 99 % within 48 h
 ```
 
-If the test fails, the network access above is the usual cause.
+If the test fails, the network access above is the usual cause. The very first test forecast on a new Windows machine took 5 minutes in our test and 7 seconds from then on; the installer waits up to 15 minutes.
 
 Without internet access to GitHub, download `fra-forecast-models-v2.0.tar.gz` from the [release page](https://github.com/jonassneu/fraalliance-hackmeck/releases/tag/v2.0) by other means, then run `./install.sh --bundle path/to/fra-forecast-models-v2.0.tar.gz` (Windows: `.\install.cmd --bundle ...`). The checksum is checked the same way. The model files of v2.1 are those of v2.0.
 
