@@ -49,7 +49,7 @@ The button next to the zoom puts the hours on the whole screen, for a phone held
 Windows, Linux or macOS with internet access, about a minute. The release ships the frozen model files, so no training and no historical data are needed.
 
 ```bash
-git clone --branch v2.1 https://github.com/jonassneu/fraalliance-hackmeck.git
+git clone --branch v2.2 https://github.com/jonassneu/fraalliance-hackmeck.git
 cd fraalliance-hackmeck
 ./install.sh                         # on Windows: .\install.cmd    Python environment, model files, a test forecast
 uv run python -m ops.serve           # forecast every hour, the page on http://localhost:8080/
