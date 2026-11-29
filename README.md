@@ -25,16 +25,26 @@ For each of the next 48 hours the forecast gives the chance of each direction, t
 ## The product
 
 <p align="center">
-  <img src="assets/screenshots/live-3d.png" alt="3D view of Frankfurt Airport: the runways in use, landing paths over the numbered towns, a panel with the switch, wind and Runway 18 status, and the 48-hour timeline" width="100%">
+  <img src="assets/screenshots/start-desktop.png" alt="Start page on a wide screen. Left: it is night, from 05:00 planes fly East; the next change is today at 14:00 to West, 97 % sure. Right: the next 48 hours on one time axis with our direction, the chance of West, the official forecast, the wind along the runways and Runway 18 West" width="100%">
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/dashboard.png" alt="Forecast dashboard: the direction flown now, the expected switch with its certainty, the share of flights forecast right on the live record, Runway 18 status, the next 48 hours with the direction, the chance of West and the headwind, and the flight paths" width="100%">
+  <img src="assets/screenshots/start-phone.png" alt="Start page on a phone: from 05:00 planes fly East, since when and the wind now, the next change today at 14:00 to West and 97 % sure" width="290">
+  &nbsp;&nbsp;&nbsp;
+  <img src="assets/screenshots/start-phone-hours.png" alt="Start page on a phone, the next 48 hours on one time axis with Sunday 16:00 picked by dragging: West, 72 % sure; the official forecast leaves the direction open; calm; Runway 18 West open" width="290">
 </p>
 
-The dashboard answers what an operations team asks first: which way Frankfurt flies now, when it is expected to switch and how sure that is, and whether Runway 18 is open, with how many departures move if it closes. The 48-hour chart shows the direction, the hourly chance of West, Runway 18 and the headwind against the limit. The line under the outlook quotes the live record, the share of flights in the next 24 h whose direction was forecast right; the comparison with the official forecast sits one click away. The 3D view shows the same forecast on the airport.
+The start page says in plain words what people ask first: which way planes fly now, when that changes and how sure it is. Below it, the next 48 hours sit on one time axis: our direction, the chance of West, the official forecast, the wind along the runways and Runway 18 West. Drag across it to read any hour, or zoom to 12 or 24 hours. Then Runway 18, a small map of where landings come in from, and how often the forecast was right, next to the official one. Blue is east and green is west everywhere; pale means less sure; the grey blocks with the moon are the night without flights. It is made for a phone first; on a wide screen the answer and the hours sit side by side, so nothing important needs scrolling.
 
-Both pages are rebuilt every hour from the newest forecast, with alerts and the live record. `node web/check.mjs` loads them at six window sizes, light and dark, and checks layout, contrast and wording. The hackathon version runs offline: open [`submission/dashboard.html`](submission/dashboard.html).
+<p align="center">
+  <img src="assets/screenshots/dashboard.png" alt="Charts page: the direction flown now, the expected switch with its certainty, Runway 18 status, the next 48 hours with the direction, the chance of West and the headwind, and the flight paths" width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/live-3d.png" alt="3D view of Frankfurt Airport: the runways in use, landing paths over the numbered towns, a panel with the switch, wind and Runway 18 status, and the 48-hour timeline" width="100%">
+</p>
+
+The charts page is the same forecast as one dense screen for planners; the 3D view shows it on the airport. All three pages are rebuilt every hour from the newest forecast. `node web/check.mjs` loads the charts and the 3D view at six window sizes, light and dark, and checks layout, contrast and wording. The hackathon version runs offline: open [`submission/dashboard.html`](submission/dashboard.html).
 
 ## Set it up
 
@@ -64,9 +74,20 @@ Walk-forward test over 152 days, 1 Jun – 30 Oct 2026, scored against the direc
 - The next direction change is right 80 % of the time (prognosis 70 %, rules 62 %).
 - Weak spot: when the direction changes within the next hour, every method is right only 54–59 % of the time.
 - **Checked on data never used for design:** 446 days, Aug 2024 – Oct 2025, scored against the 12-year radar history. The forecast was right 96.4 / 93.8 / 92.8 / 91.5 % of the time at 1 / 6 / 24 / 48 h; the published prognosis 92.7 / 92.0 / 91.3 / 89.8 %. Brier score 0.046 vs 0.086. Scores vary with the season: monthly Brier from 0.015 (December) to 0.073 (July). Details: [experiments/replication](experiments/replication/REPORT.md).
-- **How far it can go:** with the wind known perfectly, the same models are right in 95.0–95.5 % of all hours up to 48 h ahead; this forecast reaches 93.1–94.5 %, depending on the period. From 05:00 to 17:00 local time it is already at that level. The rest is evening and night wind that no tested input forecast better, and the airport's own choice at 0–5 kt tailwind. Details: [experiments/longlead](experiments/longlead/REPORT.md).
+- **How far it can go:** see [Why it does not get better than this](#why-it-does-not-get-better-than-this).
 
 Details in the [model card](MODEL_CARD.md).
+
+## Why it does not get better than this
+
+Over all hours up to 48 h ahead the forecast is right 93 to 94.5 % of the time, depending on the period. We tried to push that further and measured where the limit is ([experiments/longlead](experiments/longlead/REPORT.md)).
+
+- **A perfect weather forecast would only give about 95 %.** We ran the same models on the wind that was measured afterwards: 95.0–95.5 %. The weather forecast costs about one point, not more.
+- **The rest is a human decision.** At 0–5 kt tailwind the tower may fly either way. On 7 and 8 Nov 2026 the wind was practically the same and the airport flew opposite directions. Of the errors more than 12 hours ahead, 60 % lie within three hours of a real switch: the forecast knows a switch is coming, not the exact hour the tower picks.
+- **During the day the forecast is already at that limit.** From 05:00 to 17:00 it is as good as with perfect wind. What is lost is lost in the evening and at night, when the wind near the ground is weak and hard to forecast. The wind forecast is typically off by about 3 kt, right where the decision falls.
+- **Better wind data did not help.** A learned correction made the wind forecast 11 % more accurate and the direction forecast no better. Wind at 100 m, seven more weather models, weekly retraining and mixing in the official forecast all stayed within noise.
+- **What did help is in test now:** knowing the direction flown right now instead of two hours ago (one point in the first three hours), and holding the forecast still during the night, when nothing flies (0.1 to 0.3 points).
+- **What could move the limit** is information about the decision itself. The airport forecast the tower looks at (TAF) has been archived every hour since 29 Nov 2026 for that.
 
 ## What changed since the hackathon
 
@@ -77,7 +98,8 @@ Details in the [model card](MODEL_CARD.md).
 | Last flown hour | Used before it is fully published | Used once fully published, as in live use |
 | Training labels | Sampled hours before the test weeks | Every hour since Feb 2026; 12 years collected for research |
 | Operation | Run by hand | Every hour from a frozen code snapshot, older versions alongside, alerts, a retry at :50 |
-| Checked live | Not yet | Every hourly forecast scored against the direction flown; the dashboard quotes the share of flights forecast right |
+| Pages | One dashboard | A start page anyone can read on a phone, the charts for planners, the 3D view |
+| Checked live | Not yet | Every hourly forecast scored against the direction flown; the start page shows how many of 100 flights were forecast right |
 | In test alongside | – | Two candidate versions: one starts from the direction flown right now (live aircraft positions), one also holds the night-ban hours at the last evening value |
 | Setup | Full data download and training | `./install.sh`: frozen model files from the release, a test forecast, an optional background service |
 
@@ -85,7 +107,7 @@ Details in the [model card](MODEL_CARD.md).
 
 Since 31 Oct 2026 every forecast is archived before the outcome exists and scored about 3 h after the hour is flown. Forecasts from 1 Nov 2026 form a locked holdout, set out in advance in the [pre-registration](experiments/integration/preregistration.json). Six other versions, the hackathon model among them, run alongside; the two newest (since 29 Nov) start from the direction flown right now, read from live aircraft positions, and one of them also holds the night-ban hours at the last evening value. First verdict on 1 Dec 2026.
 
-The dashboard quotes the live record per flight: the share of flights in the next 24 h whose direction was forecast right, next to the same figure for the official forecast. Each flight counts once per forecast that covered its hour, so hours without traffic carry no weight. In the first four weeks (1–28 Nov 2026, an unusually easterly month with two thirds of the hours flown eastbound) that was 95.5 % against 93.6 % for the official forecast; over all 48 hours ahead 93.4 % against 90.2 %.
+The start page quotes the live record per flight: of 100 flights in the next 24 h, how many had the direction forecast right, next to the same figure for the official forecast. Each flight counts once per forecast that covered its hour, so hours without traffic carry no weight. In the first four weeks (1–28 Nov 2026, an unusually easterly month with two thirds of the hours flown eastbound) that was 95.5 % against 93.6 % for the official forecast; over all 48 hours ahead 93.4 % against 90.2 %.
 
 ## How it works
 
@@ -143,8 +165,8 @@ uv run python -m fra.blend [ISSUE_UTC]         # official 48 h forecast (blend),
 uv run python -m fra.predict [ISSUE_UTC]       # logistic model alone: 48 h forecast CSV + PNG
 uv run python -m fra.blendnow [ISSUE_UTC]      # candidate: started from the direction flown right now (needs the position archive)
 uv run python -m fra.nighthold [ISSUE_UTC]     # candidate blend-v3: the same, night-ban hours held at the last evening value
-uv run python -m fra.dashboard                 # site/index.html, site/airport3d.html
-node web/check.mjs                             # layout and contrast checks for both pages (after npm install in web/)
+uv run python -m fra.dashboard                 # site/index.html (start page), site/charts.html, site/airport3d.html
+node web/check.mjs                             # layout and contrast checks for the charts and the 3D view (after npm install in web/)
 uv run python -m fra.live &                    # optional: live aircraft + hourly forecast for the 3D view -> site/live.json
 uv run python -m http.server 8000 --directory site    # open http://localhost:8000/
 uv run python -m fra.submit [ISSUE_UTC]        # submission/: forecast, dashboard, model card, evaluation tables
@@ -171,11 +193,11 @@ systemctl --user list-timers 'fra-*'           # the hourly timer
 | [`fra/`](fra) | The pipeline, one module per step (see below) |
 | [`install.sh`](install.sh), [`install.cmd`](install.cmd), [`SETUP.md`](SETUP.md) | Installation from a release and the setup guide |
 | [`ops/`](ops) | Live operation: installer (`install.py`), service (`serve.py`), release bundle (`release_bundle.py`), frozen runtimes, hourly job, variants, backups ([ops/README.md](ops/README.md), [ops/RUNTIME.md](ops/RUNTIME.md)) |
-| [`tests/`](tests) | Unit tests: the official decision rules against the worked examples in the case, the live scoring, the real-time state rule, the night hold, the installer |
+| [`tests/`](tests) | Unit tests: the official decision rules against the worked examples in the case, the live scoring, the real-time state rule, the night hold, the start page, the installer |
 | [`experiments/`](experiments) | Walk-forward research harness, the four hackathon studies, and the studies since: long test (`eval_long`), decision model (`parta`), wind futures (`partb`), retests (`phase2`), the blend and holdout plan (`integration`), 12-year history (`history12`), more weather models (`multimodel`), the check on data never used for design (`replication`), the direction flown right now (`nowstate`), what is left at long lead times (`longlead`) |
 | [`research/`](research) | Background research from the start of the day and the decision log |
 | [`submission/`](submission) | The package handed to the jury on 30 Oct 2026: 48 h forecast, dashboard, model card, evaluation tables |
-| [`site/`](site) | Generated web pages: dashboard (`index.html`), 3D view (`airport3d.html`) |
+| [`site/`](site) | Generated web pages: start page (`index.html`), charts (`charts.html`), 3D view (`airport3d.html`) |
 | [`web/`](web) | Source of the 3D airport view (three.js) |
 | [`docs/`](docs) | The challenge brief ([FraAlliance_Case.pdf](docs/FraAlliance_Case.pdf)) |
 | [`assets/`](assets) | Icon and README images |
@@ -191,7 +213,7 @@ systemctl --user list-timers 'fra-*'           # the hourly timer
 | Forecast | `predict.py`, `blend.py` | 48 h forecast, for now or any past issue time |
 | Candidates in test | `nowstate.py`, `blendnow.py`, `nighthold.py` | The direction flown right now from archived aircraft positions; the blend started from it; the night-ban hours held |
 | Live operation | `archive.py`, `scoring.py`, `alerts.py` | Hourly archive and forecast, live record, alerts |
-| Outputs | `dashboard.py`, `modelpage.py`, `scene3d.py`, `live.py`, `trackrecord.py`, `report.py`, `submit.py` | Dashboard, model page, 3D view, live feed, 14-day track record, model card, submission package |
+| Outputs | `simplepage.py`, `dashboard.py`, `modelpage.py`, `scene3d.py`, `live.py`, `trackrecord.py`, `report.py`, `submit.py` | Start page, charts, model page, 3D view, live feed, 14-day track record, model card, submission package |
 
 </details>
 
