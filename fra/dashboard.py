@@ -28,6 +28,7 @@ SITE = ROOT / "site"
 ISSUED = DATA / "archive" / "issued"
 PROG_LIVE = DATA / "archive" / "prognosis_live.parquet"
 LIVE_RECORD = DATA / "archive" / "live_record.json"
+REPLAY = DATA / "archive" / "record_replay.json"   # the days before the live record, replayed (ops.record_replay)
 
 
 # ---------------------------------------------------------------- data
@@ -310,7 +311,21 @@ def live_record():
     keys = ("name", "n_issues", "n_scored_issues", "first_issue", "last_issue", "od", "switch", "coverage", "flights")
     return dict({k: rec.get(k) for k in ("status", "start", "labels_until", "n_forecasts", "generated", "rolling_days",
                                          "holdout_from")},
-                windows={k: {kk: w.get(kk) for kk in keys} for k, w in rec.get("windows", {}).items()})
+                windows={k: {kk: w.get(kk) for kk in keys} for k, w in rec.get("windows", {}).items()},
+                ledger=ledger(rec.get("daily_flights")))
+
+
+def ledger(live_days):
+    """Day rows [{date, g: {group: [flights, right, official right]}, replay}] for the page's 30 / 90 / 180 / 365-day
+    record: the replayed days before the live record (data/archive/record_replay.json, ops.record_replay) and then
+    the live days (fra.scoring daily_flights). [] when neither is there."""
+    live = [dict(d, replay=False) for d in live_days or []]
+    try:
+        rep = json.loads(REPLAY.read_text())["days"]
+    except Exception:
+        rep = []
+    first = live[0]["date"] if live else "9999"
+    return [dict(d, replay=True) for d in rep if d["date"] < first] + live
 
 
 def map_geo():

@@ -25,12 +25,30 @@ def _embedded(html):
 def test_the_page_carries_only_what_it_shows():
     html = SP.page(_payload())
     d = _embedded(html)
-    assert set(d) == {"issue", "generated", "od_now", "since", "change", "hours", "flights", "leads", "dep18", "geo"}
+    assert set(d) == {"issue", "generated", "od_now", "since", "change", "hours", "flights", "leads", "dep18", "geo", "record"}
     assert d["od_now"] == 7 and len(d["hours"]) == 21 and set(d["hours"][0]) == {"t", "p25", "p18", "wd", "ws", "pg"}
     assert d["flights"] == dict(acc=0.956, prog=0.937)
     assert d["leads"] == {"1": dict(acc=0.975, prog=0.93), "24": dict(acc=0.92, prog=0.94)}
     assert d["dep18"] == 22                        # 74 movements in the busiest hour, half take-offs, 6 of 10 on Runway 18
     assert "not needed" not in html and len(html) < 60_000
+
+
+def _day(date, replay, w, r, p):
+    return dict(date=date, replay=replay, g={k: [w, r, p] for k in ("1", "6", "24", "48", "1-24")})
+
+
+def test_record_adds_days_up_into_windows():
+    import datetime as dt
+    end = dt.date(2026, 11, 30)
+    days = [_day(str(end - dt.timedelta(days=k)), k >= 30, 100, 90 if k >= 30 else 95, 80) for k in range(199, -1, -1)]
+    rec = SP.record(days)
+    assert set(rec["windows"]) == {"30", "90", "180"}            # 200 days: no 365-day window
+    w30, w180 = rec["windows"]["30"], rec["windows"]["180"]
+    assert w30["replay"] is False and w30["g"]["1-24"] == dict(acc=0.95, prog=0.8)
+    assert w180["replay"] is True and w180["g"]["24"]["acc"] == round((30 * 95 + 150 * 90) / 18000, 4)
+    assert rec["live_from"] == "2026-11-01"
+    assert SP.record([]) is None and SP.record(None) is None
+    assert set(SP.record(days[-5:])["windows"]) == {"30"}       # a young installation shows what it has
 
 
 def test_no_live_record_means_no_flights_line():

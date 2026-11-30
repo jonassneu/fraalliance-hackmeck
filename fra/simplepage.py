@@ -7,10 +7,10 @@ the first screen). System type, few words. The answers come in the order people 
 
     which way planes fly now (and since when, and the wind),
     when that changes and how sure it is,
-    the next 48 hours hour by hour: our direction, the chance of West, the official forecast, the wind along the
+    the next 48 hours hour by hour: our direction, how sure it is, the official forecast, the wind along the
         runways and Runway 18 West on one time axis,
     Runway 18 West, where landings come in from (a small map with the towns under the approach),
-    and how often the forecast was right, next to the official one.
+    and how often the forecast was right, next to the official one, over the last 30, 90, 180 or 365 days.
 
 The hours: a ruler under the lanes has a tick for every hour and names as many times as fit (the weekday at midnight);
 those hours run up through the lanes as hairlines. A finger or the pointer on the lanes reads one hour: a line where
@@ -19,7 +19,9 @@ now. 12 / 24 / 48 h zooms. The button next to it puts the hours on the whole scr
 down (and on a desk) the names move to the left of the lanes; a phone is turned on its side where the browser allows.
 A new forecast is then drawn in place, so a wall display can stay in full screen.
 
-Colour carries the direction everywhere: blue is east, green is west; pale means less sure; the low grey blocks with
+Colour carries the direction everywhere: blue is east, green is west; pale means less sure. How sure is a curve
+in the direction's colour: the higher, the surer; at the bottom it could go either way, which is where a change happens. Chances are
+written as a word and a number and never as 0 % or 100 %; the low grey blocks with
 the moon are the night without flights. Light or dark follows the system until the reader presses the button in the
 top corner. The page is built from fra.dashboard.payload and reads the clock in the browser, so "today", "tomorrow"
 and the night are right whenever it is opened; it reloads itself when the next forecast is due. A change that falls
@@ -27,6 +29,7 @@ into the night (local 23, 0-4) is shown at 05:00, where it is flown.
 """
 
 import json
+from datetime import date, timedelta
 
 from fra import siteui
 
@@ -55,7 +58,35 @@ def data(d):
     keys = ("t", "p25", "p18", "wd", "ws", "pg")
     return dict(issue=d.get("issue"), generated=d.get("generated"), od_now=d.get("od_now"), since=d.get("since"),
                 change=d.get("change"), hours=[{k: h.get(k) for k in keys} for h in d.get("hours") or []],
-                flights=group("1-24"), leads=leads or None, dep18=dep18, geo=d.get("geo"))
+                flights=group("1-24"), leads=leads or None, dep18=dep18, geo=d.get("geo"),
+                record=record((d.get("live") or {}).get("ledger")))
+
+
+WINDOWS = (30, 90, 180, 365)
+
+
+def record(days):
+    """How often it was right over the last 30 / 90 / 180 / 365 days, from fra.dashboard's day ledger: per window the
+    share of flights right, ours and the official forecast's, per group of hours ahead, and whether replayed days
+    (before the live record) are in it. A window longer than the ledger is left out; None without a ledger."""
+    if not days:
+        return None
+    end, first = date.fromisoformat(days[-1]["date"]), days[0]["date"]
+    out = {}
+    for n in WINDOWS:
+        start = (end - timedelta(days=n - 1)).isoformat()
+        if start < first and n != WINDOWS[0]:
+            break
+        sel = [x for x in days if x["date"] >= start]
+        g = {}
+        for k in ("1", "6", "24", "48", "1-24"):
+            w, r, p = (sum(x["g"][k][i] for x in sel if k in x["g"]) for i in range(3))
+            if w:
+                g[k] = dict(acc=round(r / w, 4), prog=round(p / w, 4))
+        if "1-24" in g:
+            out[str(n)] = dict(g=g, replay=any(x.get("replay") for x in sel))
+    live = [x["date"] for x in days if not x.get("replay")]
+    return dict(windows=out, live_from=live[0] if live else None) if out else None
 
 
 def page(d, pages=None):
@@ -183,8 +214,10 @@ section{margin-top:3.5rem}
   font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .25s ease}
 .tip.on{opacity:1;transition:none}
 .plot .zero{stroke:var(--hair);stroke-width:1;vector-effect:non-scaling-stroke}
-.plot .line{fill:none;stroke:var(--west);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
-.plot .area{fill:var(--west);opacity:.16}
+.plot svg{display:block;width:100%;height:100%;overflow:visible}
+.plot .line{fill:none;stroke:var(--dc);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.plot .area{fill:var(--dc);opacity:.2}
+.cap b small{font-size:inherit;font-weight:500;color:var(--ink2)}
 
 .state{display:flex;align-items:center;gap:.3em}
 .state svg{width:.8em;height:.8em;flex:none;stroke:var(--ok)}
@@ -208,11 +241,15 @@ section{margin-top:3.5rem}
 .map .town{fill:var(--bg);stroke:var(--ink2);stroke-width:9}
 .map .town.on{stroke:var(--ink)}
 
-table{width:100%;margin-top:1.25rem;border-collapse:collapse;font-size:.9375rem}
+#gpick{margin-top:1.5rem}
+#gpick[hidden]{display:none}
+table{width:100%;margin-top:.75rem;border-collapse:collapse;font-size:.9375rem}
 th,td{padding:.5rem 0;text-align:right;font-weight:400;border-top:1px solid var(--hair)}
 th{font-size:.8125rem;font-weight:600;color:var(--ink2);border-top:0}
 th:first-child,td:first-child{text-align:left}
-td:nth-child(2){font-weight:600}
+td{color:var(--ink2)}
+td:first-child,td.win{color:var(--ink)}
+td.win{font-weight:600}
 
 footer{margin-top:4rem;padding-top:1.5rem;border-top:1px solid var(--hair);color:var(--ink2);font-size:.9375rem}
 .foot{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
@@ -223,6 +260,7 @@ footer{margin-top:4rem;padding-top:1.5rem;border-top:1px solid var(--hair);color
 a:focus-visible,button:focus-visible,.lanes:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:.375rem}
 .fine{margin-top:1.25rem;font-size:.8125rem}
 .old{color:var(--warn)}
+#good-n{color:var(--ink2)}
 @media (min-width:48rem){main{padding-top:3rem}section{margin-top:4.5rem}.now{margin-top:4rem}.band{height:4rem}.plot{height:3.5rem}}
 /* wide screens: the answer on the left, the hours next to it, so nothing important needs scrolling */
 @media (min-width:70rem){main{max-width:78rem;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);column-gap:6rem;align-items:start;padding-left:3rem;padding-right:3rem}
@@ -287,8 +325,8 @@ html.lock{overflow:hidden}
       <div class="grid" id="grid" aria-hidden="true"></div>
       <div class="cap"><span>Direction</span><b id="v-d"></b></div>
       <div class="lane band" id="l-d"><div class="marks" id="marks" aria-hidden="true"></div></div>
-      <div class="cap"><span>Chance of West</span><b id="v-p"></b></div>
-      <svg class="lane plot" id="l-p" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="cap"><span>How sure</span><b id="v-p"></b></div>
+      <div class="lane plot" id="l-p" aria-hidden="true"><svg id="l-ps" preserveAspectRatio="none"></svg></div>
       <div class="cap"><span>Official forecast</span><b id="v-o"></b></div>
       <div class="lane thin" id="l-o"></div>
       <div class="cap"><span>Wind along the runways</span><b id="v-w"></b></div>
@@ -318,7 +356,9 @@ html.lock{overflow:hidden}
     <p class="k">How often it is right</p>
     <p class="big" id="good-t"></p>
     <p class="sub" id="good-s"></p>
+    <div class="pick" id="gpick" role="group" aria-label="Days counted"></div>
     <table id="good-tab"></table>
+    <p class="fine" id="good-n"></p>
   </section>
 
   <footer>
@@ -344,7 +384,10 @@ html.lock{overflow:hidden}
   const rel = (t, now) => { const n = dayNo(t) - dayNo(now); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : wdayL(t); };
   const night = t => { const h = hourIn(t, LOCAL); return h >= 23 || h < 5; };   // no flights: the direction cannot change
   const dir = h => h.p >= 0.5 ? 25 : 7, NAME = { 25: 'West', 7: 'East' }, col = d => `var(--${d === 25 ? 'west' : 'east'})`;
-  const pct = v => Math.round(v * 100) + ' %', sure = h => Math.max(h.p, 1 - h.p);
+  // a chance is never written as 0 % or 100 %: no forecast is certain
+  const pct = v => Math.min(Math.max(Math.round(v * 100), 1), 99) + ' %', sure = h => Math.max(h.p, 1 - h.p);
+  const likely = v => v >= 0.9 ? 'very likely' : v >= 0.7 ? 'likely' : v >= 0.57 ? 'probably' : 'open';
+  const sureTxt = v => `${likely(v)} <small>${pct(v)}</small>`;
   const FROM = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
   const wind = h => ok(h.ws) && ok(h.wd) ? (h.ws < 1.5 ? 'calm' : `from the ${FROM[Math.round(h.wd / 45) % 8]} · ${Math.round(h.ws)} kt`) : '';
   const east = h => ok(h.ws) && ok(h.wd) ? h.ws * Math.cos((h.wd - 70) * Math.PI / 180) : null;   // wind from the east along the runways, kt
@@ -386,7 +429,7 @@ html.lock{overflow:hidden}
       for (let j = i; j < fly.length && dir(fly[j]) === to; j++) best = Math.max(best, to === 25 ? fly[j].p : 1 - fly[j].p);
       nx.dataset.d = to;
       $('next-t').textContent = c.t <= now + HOUR / 2 ? 'Now' : `${rel(c.t, now)} ${hm(c.t)}`;
-      $('next-s').innerHTML = `to <b>${NAME[to]}</b> · ${pct(best)} sure`;
+      $('next-s').innerHTML = `to <b>${NAME[to]}</b> · ${likely(best)} (${pct(best)})`;
       const g = D.change, a = g && Date.parse(g.start), b = g && Date.parse(g.end), hrs = Math.round((c.t - now) / HOUR);
       const win = g && Math.abs(Date.parse(g.t) - c.t) <= 2 * HOUR && b > a ? `most likely between ${hm(a)} and ${hm(b)}` : '';
       $('next-w').textContent = [hrs >= 2 ? `in ${hrs} hours` : '', win].filter(Boolean).join(' · ');
@@ -430,10 +473,17 @@ html.lock{overflow:hidden}
     const marks = []; let last = d0;
     for (const s of segs) { if (s.kind === 'n') continue; const d = s.kind === 'w' ? 25 : 7; if (d !== last && s.i > 0) marks.push([s.i / N, hm(H[s.i].t)]); last = d; }
     $('marks').innerHTML = marks.filter(([x], k) => !k || x - marks[k - 1][0] > 0.16).map(([x, t]) => `<i style="left:${Math.min(Math.max(x, 0.06), 0.94) * 100}%">${t}</i>`).join('');
-    // chance of West
-    const y = h => (100 - h.p * 100).toFixed(1), pts = H.map((h, k) => `${k + 0.5},${y(h)}`).join(' L'), lp = $('l-p');
+    // how sure: one curve, coloured by the direction it is sure of; the higher, the surer (top 100 %, bottom a coin flip).
+    // Where the direction turns the curve touches the bottom, so the two colours meet there
+    const y = v => (100 - (v - 0.5) * 2 * 96).toFixed(1), lp = $('l-ps'), runs = [];
+    H.forEach((h, k) => { const d = dir(h), r = runs[runs.length - 1], x = k + 0.5;
+      if (r && r.d === d) { r.p.push([x, sure(h)]); return; }
+      if (r) { const a = H[k - 1].p, c = (k - 0.5) + (0.5 - a) / ((h.p - a) || 1e-9); r.p.push([c, 0.5]); runs.push({ d, p: [[c, 0.5], [x, sure(h)]] }); }
+      else runs.push({ d, p: [[0, sure(h)], [x, sure(h)]] }); });
+    if (runs.length) { const r = runs[runs.length - 1]; r.p.push([N, r.p[r.p.length - 1][1]]); }
     lp.setAttribute('viewBox', `0 0 ${N} 100`);
-    lp.innerHTML = `<line class="zero" x1="0" x2="${N}" y1="50" y2="50"/><path class="area" d="M0,100 L0,${y(H[0])} L${pts} L${N},${y(H[N - 1])} L${N},100Z"/><path class="line" d="M0,${y(H[0])} L${pts} L${N},${y(H[N - 1])}"/>`;
+    lp.innerHTML = `<line class="zero" x1="0" x2="${N}" y1="100" y2="100"/>` + runs.map(r => { const l = r.p.map(([x, v]) => `${x.toFixed(2)},${y(v)}`).join(' L');
+      return `<g data-d="${r.d}"><path class="area" d="M${r.p[0][0].toFixed(2)},100 L${l} L${r.p[r.p.length - 1][0].toFixed(2)},100Z"/><path class="line" d="M${l}"/></g>`; }).join('');
     // the official forecast: its direction, grey where it leaves the direction open
     band($('l-o'), blocks(h => night(h.t) ? 'n' : !ok(h.o) ? 'x' : h.o >= 0.75 ? 'w' : h.o <= 0.25 ? 'e' : 'q'), (e, s) => {
       if (s.kind === 'n') e.classList.add('n'); else if (s.kind === 'q') e.classList.add('q'); else if (s.kind === 'x') e.style.display = 'none'; else e.dataset.d = s.kind === 'w' ? 25 : 7; });
@@ -466,8 +516,8 @@ html.lock{overflow:hidden}
     const now = Date.now(), h = H[k < 0 ? 0 : Math.min(k, H.length - 1)]; if (!h) return;
     const nt = night(h.t);
     $('when').textContent = k < 0 ? (h.t > now ? `${rel(h.t, now)} ${hm(h.t)}` : 'Now') : `${wdayL(h.t)} ${hm(h.t)}\u2013${hm(h.t + HOUR)}`;
-    $('v-d').textContent = nt ? 'night, no flights' : `${NAME[dir(h)]} · ${pct(sure(h))} sure`; $('v-d').style.color = nt ? '' : col(dir(h));
-    $('v-p').textContent = pct(h.p);
+    $('v-d').textContent = nt ? 'night, no flights' : NAME[dir(h)]; $('v-d').style.color = nt ? '' : col(dir(h));
+    $('v-p').innerHTML = nt || !ok(h.p) ? '' : sureTxt(sure(h));
     $('v-o').textContent = !ok(h.o) ? 'none published' : h.o >= 0.75 ? 'West' : h.o <= 0.25 ? 'East' : 'open, a change is possible';
     $('v-w').textContent = wind(h);
     $('v-r').textContent = !ok(h.r) ? '' : nt ? 'night' : h.r >= 0.8 ? `open · ${pct(h.r)}` : h.r >= 0.5 ? `may close · ${pct(1 - h.r)}` : `likely closed · ${pct(1 - h.r)}`;
@@ -493,7 +543,7 @@ html.lock{overflow:hidden}
   lanes.addEventListener('blur', rest);
   const press = (box, attr, set) => box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
     box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); set(b.dataset[attr]); sel = -1; render(); });
-  press($('pick'), 'n', v => { span = +v; }); press($('tz'), 'z', v => { tz = v; });
+  press($('pick'), 'n', v => { span = +v; }); press($('tz'), 'z', v => { tz = v; }); press($('gpick'), 'g', v => { gview = v; });
 
   // ---- where landings come from: the airport, the approach over the towns, the take-offs
   const M = ([la, lo]) => [(lo - 8.5706) * 71503, (la - 50.0333) * 111320];   // metres east / north of the airport
@@ -527,13 +577,25 @@ html.lock{overflow:hidden}
     $('map-n').textContent = then && then !== od ? `After the change: landings from the ${then === 25 ? 'east' : 'west'}, over ${list(over(then))}.` : '';
   }
 
+  // how often it is right over the last 30, 90, 180 or 365 days (the longest by default): flights with the direction
+  // right, up to 24 hours ahead, next to the official forecast. Days before the live record are replayed (forecasts
+  // recomputed with what was known at the time, fra.dashboard.ledger) and the small print says so
+  let gview = '';
   function quality() {
-    const A = D.flights, sec = $('good'); sec.hidden = !A; if (!A) return;
-    $('good-t').textContent = `${Math.round(A.acc * 100)} of 100 flights`;
-    $('good-s').textContent = 'had the direction forecast right, up to 24 hours ahead, over the last 30 days.' + (ok(A.prog) ? ` The official forecast: ${Math.round(A.prog * 100)}.` : '');
-    const L = D.leads || {}, rows = [['1', '1 hour ahead'], ['6', '6 hours'], ['24', '24 hours'], ['48', '48 hours']].filter(([k]) => L[k]);
-    const one = v => ok(v) ? (v * 100).toFixed(1) + ' %' : '';
-    $('good-tab').innerHTML = rows.length ? '<tr><th>Flights right</th><th>This forecast</th><th>Official</th></tr>' + rows.map(([k, n]) => `<tr><td>${n}</td><td>${one(L[k].acc)}</td><td>${one(L[k].prog)}</td></tr>`).join('') : '';
+    const A = D.flights, L = D.leads || {}, whole = v => Math.round(v * 100);
+    const R = (D.record && D.record.windows) || (A ? { 30: { g: Object.assign({ '1-24': A }, L), replay: false } } : {});
+    const keys = Object.keys(R).sort((a, b) => a - b), sec = $('good'); sec.hidden = !keys.length; if (!keys.length) return;
+    if (!R[gview]) gview = keys[keys.length - 1];
+    const w = R[gview], h = w.g['1-24'];
+    $('good-t').textContent = `${whole(h.acc)} of 100 flights`;
+    $('good-s').textContent = `had the direction right, up to 24 hours ahead, over the last ${gview} days.` + (ok(h.prog) ? ` The official forecast: ${whole(h.prog)}.` : '');
+    $('gpick').hidden = keys.length < 2;
+    $('gpick').innerHTML = keys.map(k => `<button data-g="${k}" aria-pressed="${k === gview}">${k} days</button>`).join('');
+    const lf = D.record && D.record.live_from, since = lf ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(lf + 'T12:00:00Z')) : '';
+    $('good-n').textContent = w.replay && since ? `Live since ${since}. The days before are recomputed with the weather forecasts of that time.` : '';
+    const rows = [['1', '1 hour ahead'], ['6', '6 hours'], ['24', '24 hours'], ['48', '48 hours']].filter(([k]) => w.g[k]);
+    const one = v => ok(v) ? whole(v) + ' %' : '', win = (a, b) => ok(a) && (!ok(b) || a >= b) ? ' class="win"' : '';   // the better of the two in bold
+    $('good-tab').innerHTML = rows.length ? '<tr><th>Flights right</th><th>This forecast</th><th>Official</th></tr>' + rows.map(([k, n]) => { const v = w.g[k]; return `<tr><td>${n}</td><td${win(v.acc, v.prog)}>${one(v.acc)}</td><td${win(v.prog, v.acc)}>${one(v.prog)}</td></tr>`; }).join('') : '';
   }
 
   // ---- light or dark: the system decides until the reader does; choosing what the system shows hands it back

@@ -174,6 +174,12 @@ or corrected labels are picked up:
 
 A forecast hour is scored about 2-3 h after it was flown. Until then the page leaves its accuracy section out.
 
+- per local day (`daily_flights`): per group of hours ahead (1, 6, 24, 48, 1-24) the flights, the flights right and the
+  flights the official forecast had right, as plain sums. `fra.dashboard.ledger` puts the replayed days before the
+  live record in front (`data/archive/record_replay.json`, built once by `python -m ops.record_replay` from the
+  walk-forward replays in experiments/replication and experiments/integration, which are not in git) and the page
+  adds the days up into its 30 / 90 / 180 / 365-day windows. Without that file the page counts live days only.
+
 ## Alerts (`fra/alerts.py`)
 
 From the newest issued (official) forecast, evaluated at the current time -> `site/alerts.json`, and a desktop

@@ -28,6 +28,8 @@ the evening direction carried forward) carry no weight; a bridged hour with 1-3 
 by hours ahead: "1-24" (the headline), "25-48" and "1-48" (FLIGHT_HORIZONS), each with the forecast and the three
 baselines weighted the same way, plus the plain share of hours (`acc_hours`). This only adds a second yardstick to
 live_record.json; every existing key and the variant comparison (live_record_variants.json) are computed as before.
+`daily_flights` (since 30 Nov 2026) is the same per local day of the valid hour and group of hours ahead, as plain sums
+(flights, right, official right), so the page can add days up into 30 / 90 / 180 / 365-day windows.
 
 Coverage: per window, the hours for which no forecast was issued (job not running, e.g. no user session without
 systemd lingering, or a failed issue step); they are never backfilled, so they stay holes in the record.
@@ -218,6 +220,22 @@ def flight_metrics(d):
                          rule=_weighted(g["rule_baseline_od"] == g["y"], wt), prog=_weighted(g["prog_od"] == g["y"], wt),
                          pers=_weighted(g["od_now"] == g["y"], wt), acc_hours=r4((g["od_pred"] == g["y"]).mean()),
                          prog_coverage=r4(g["prog_real"].mean()))
+    return out
+
+
+DAY_GROUPS = {"1": (1, 1), "6": (6, 6), "24": (24, 24), "48": (48, 48), "1-24": (1, 24)}
+
+
+def day_flights(g):
+    """One day's ledger row for the page's 30 / 90 / 180 / 365-day record: per group of hours ahead (DAY_GROUPS)
+    [flights, flights right (forecast), flights right (official prognosis)], weighted like flight_metrics. Days before
+    the live record come from ops.record_replay in the same form."""
+    out = {}
+    for k, (a, b) in DAY_GROUPS.items():
+        h = g[g["lead_h"].between(a, b)]
+        wt = np.nan_to_num(h["moves"].to_numpy(dtype=float))
+        out[k] = [int(round(wt.sum())), int(round(float(((h["od_pred"] == h["y"]).to_numpy() * wt).sum()))),
+                  int(round(float(((h["prog_od"] == h["y"]).to_numpy() * wt).sum())))]
     return out
 
 
@@ -656,13 +674,15 @@ def compute(now=None):
     daily = [dict(date=str(day), n=int(len(g)), acc=r4((g["od_pred"] == g["y"]).mean()),
                   brier=r4(((g["p_od25"] - (g["y"] == 25)) ** 2).mean()))
              for day, g in scored.groupby(scored["valid_utc"].dt.tz_convert("Europe/Berlin").dt.date)]
+    daily_flights = [dict(date=str(day), g=day_flights(g))
+                     for day, g in scored.groupby(scored["valid_utc"].dt.tz_convert("Europe/Berlin").dt.date)]
     models = f.groupby("model_sha256")["issue_utc"].agg(["min", "max", "nunique"]) if "model_sha256" in f else None
     return dict(base, status="scoring" if len(scored) else "collecting", start=iso(start),
                 n_forecasts=int(f["issue_utc"].nunique()), n_scored_rows=int(len(scored)),
                 labels_until=iso(labelled.index.max()) if len(labelled) else None,
                 models=[dict(sha256=k[:12], first=iso(r["min"]), last=iso(r["max"]), n=int(r["nunique"]))
                         for k, r in models.iterrows()] if models is not None else [],
-                windows=wins, daily=daily)
+                windows=wins, daily=daily, daily_flights=daily_flights)
 
 
 def write(rec):
