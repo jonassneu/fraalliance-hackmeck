@@ -1,0 +1,135 @@
+name: Windows setup
+
+# Builds the setup program for Windows (ops/windows/build.py) and tries both ways of installing on a clean machine:
+# the setup program and the one line for PowerShell (install.ps1). Each time: install without questions, first
+# forecast, the page, stop and start, an update over the running installation, removal.
+# It calls the radar and weather services, so it only runs on request. Avoid minutes 25-40, when the hourly jobs
+# use the radar server.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ci/**"]
+
+jobs:
+  setup-program:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: Line endings as in a default Git for Windows
+        run: git config --global core.autocrlf true
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+      - name: Inno Setup 6.7.4
+        run: |
+          $exe = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe -OutFile $exe
+          if ((Get-FileHash $exe -Algorithm SHA256).Hash -ne "A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C") { throw "Inno Setup: unexpected file" }
+          Start-Process $exe -Wait -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/NOICONS", "/DIR=$env:RUNNER_TEMP\innosetup"
+          "INNO_SETUP=$env:RUNNER_TEMP\innosetup" >> $env:GITHUB_ENV
+          "FRA_HOME=$env:LOCALAPPDATA\Programs\FRA Forecast" >> $env:GITHUB_ENV
+      - name: Build
+        run: uv run --no-project --python 3.12 python ops/windows/build.py
+      - name: Keep the setup program
+        uses: actions/upload-artifact@v7
+        with:
+          name: FRA-Forecast-Setup
+          path: dist/FRA-Forecast-Setup.exe
+          compression-level: 0
+      - name: Install
+        run: |
+          $setup = (Get-Item dist\FRA-Forecast-Setup.exe).FullName
+          # not -Wait: that also waits for the service Setup leaves running
+          $p = Start-Process $setup -PassThru -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$env:RUNNER_TEMP\setup.log"
+          $null = $p.Handle
+          $p.WaitForExit()
+          if ($p.ExitCode) { Get-Content "$env:RUNNER_TEMP\setup.log" -Tail 60; throw "Setup ended with $($p.ExitCode)" }
+          Get-ChildItem "$env:FRA_HOME"
+          foreach ($f in "$env:USERPROFILE\Desktop\FRA Forecast.lnk", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\FRA Forecast.lnk", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\FRA Forecast\FRA Forecast.lnk") {
+            if (-not (Test-Path $f)) { throw "missing: $f" }
+          }
+      - name: First forecast, page, stop and start
+        run: |
+          & "$env:FRA_HOME\python\python.exe" tests\check_install.py --root "$env:FRA_HOME\app" --desktop
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Update over the running installation
+        run: |
+          $setup = (Get-Item dist\FRA-Forecast-Setup.exe).FullName
+          # not -Wait: that also waits for the service Setup leaves running
+          $p = Start-Process $setup -PassThru -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$env:RUNNER_TEMP\setup-update.log"
+          $null = $p.Handle
+          $p.WaitForExit()
+          if ($p.ExitCode) { Get-Content "$env:RUNNER_TEMP\setup-update.log" -Tail 60; throw "Setup ended with $($p.ExitCode)" }
+          & "$env:FRA_HOME\python\python.exe" tests\check_install.py --root "$env:FRA_HOME\app" --desktop
+          if ($LASTEXITCODE) { exit 1 }
+          & "$env:FRA_HOME\python\python.exe" tests\check_install.py --root "$env:FRA_HOME\app" --updated
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Remove
+        run: |
+          Copy-Item "$env:FRA_HOME\app\data\service.log" "$env:RUNNER_TEMP\service.log"
+          $p = Start-Process "$env:FRA_HOME\unins000.exe" -Wait -PassThru -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+          Start-Sleep 5
+          if ($p.ExitCode) { throw "the uninstaller ended with $($p.ExitCode)" }
+          if (Test-Path "$env:FRA_HOME\python") { throw "the Python folder is still there" }
+          if (Test-Path "$env:USERPROFILE\Desktop\FRA Forecast.lnk") { throw "the desktop shortcut is still there" }
+          if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\FRA Forecast.lnk") { throw "the Startup shortcut is still there" }
+          if (-not (Test-Path "$env:FRA_HOME\app\data\archive\issued\forecast_*.csv")) { throw "the forecasts of the installation were not kept" }
+          "left: " + ((Get-ChildItem "$env:FRA_HOME\app" -Force).Name -join ", ")
+          if (Get-Process python, pythonw -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$env:FRA_HOME*" }) { throw "a process of the installation still runs" }
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: setup-program-logs
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/setup*.log
+            ${{ runner.temp }}/service.log
+
+  one-line:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+      FRA_REF: ${{ github.sha }}
+      FRA_NO_BROWSER: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Where it goes
+        run: |
+          "FRA_APP=$env:LOCALAPPDATA\Programs\FRA Forecast\app" >> $env:GITHUB_ENV
+      - name: Install with the line from SETUP.md, from this commit
+        shell: powershell    # Windows PowerShell 5.1, the one every Windows has
+        run: Get-Content -Raw install.ps1 | Invoke-Expression
+      - name: First forecast, page, stop and start
+        run: |
+          & "$env:FRA_APP\.venv\Scripts\python.exe" "$env:FRA_APP\tests\check_install.py" --desktop
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Update over the running installation
+        shell: powershell
+        run: |
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          & "$env:FRA_APP\.venv\Scripts\python.exe" "$env:FRA_APP\tests\check_install.py" --desktop
+          if ($LASTEXITCODE) { exit 1 }
+          & "$env:FRA_APP\.venv\Scripts\python.exe" "$env:FRA_APP\tests\check_install.py" --updated
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Remove
+        run: |
+          Copy-Item "$env:FRA_APP\data\service.log" "$env:RUNNER_TEMP\service.log"
+          $p = Start-Process "$env:FRA_APP\.venv\Scripts\pythonw.exe" -Wait -PassThru -ArgumentList "`"$env:FRA_APP\ops\background.py`"", "remove", "--keep-data"
+          Start-Sleep 15
+          if ($p.ExitCode) { throw "remove ended with $($p.ExitCode)" }
+          if (Test-Path "$env:FRA_APP\.venv") { throw "the Python environment is still there" }
+          if (Test-Path "$env:USERPROFILE\Desktop\FRA Forecast.lnk") { throw "the desktop shortcut is still there" }
+          if (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FRA Forecast") { throw "still in the list of apps" }
+          if (-not (Test-Path "$env:FRA_APP\data\archive\issued\forecast_*.csv")) { throw "the forecasts of the installation were not kept" }
+          "left: " + ((Get-ChildItem "$env:FRA_APP" -Force).Name -join ", ")
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: one-line-logs
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/service.log

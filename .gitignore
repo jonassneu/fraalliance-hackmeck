@@ -28,5 +28,6 @@ site/alerts.json
 site/live_record.json
 site/.*.tmp
 
-# release bundles (ops/release_bundle.py)
+# release bundles (ops/release_bundle.py), the Windows setup program and its build folder (ops/windows/build.py)
 dist/
+build/

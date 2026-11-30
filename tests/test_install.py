@@ -167,3 +167,19 @@ def test_an_update_redraws_the_page_from_the_newest_forecast(target, monkeypatch
 def test_web_types_do_not_depend_on_the_machine():
     assert serve.Handler.extensions_map[".js"] == "text/javascript"
     assert serve.Handler.extensions_map[".json"] == "application/json"
+
+
+def test_runtime_libraries_for_a_windows_without_them(tmp_path, monkeypatch):
+    lgb, skl, system = tmp_path / "lightgbm", tmp_path / "sklearn", tmp_path / "System32"
+    for d in (lgb / "bin", skl / ".libs", system):
+        d.mkdir(parents=True)
+    for name in install.RUNTIME_LIBS:
+        (skl / ".libs" / name).write_bytes(name.encode())
+    (system / "msvcp140.dll").write_bytes(b"the one of this Windows")
+    spec = lambda name: type("Spec", (), {"origin": str(tmp_path / name / "__init__.py")})()
+    monkeypatch.setattr("importlib.util.find_spec", spec)
+    assert install.windows_runtime(system) == ["vcomp140.dll"]            # the one Windows lacks, and only that one
+    assert (lgb / "bin" / "vcomp140.dll").read_bytes() == b"vcomp140.dll" and not (lgb / "bin" / "msvcp140.dll").exists()
+    assert install.windows_runtime(system) == []                          # nothing to do a second time
+    monkeypatch.setattr("importlib.util.find_spec", lambda name: None)    # an environment without the packages
+    assert install.windows_runtime(system) == []

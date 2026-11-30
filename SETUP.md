@@ -2,14 +2,14 @@
 
 This guide installs the forecast on your own machine. The machine then issues a new 48 h forecast for Frankfurt's operating direction and Runway 18 every hour, and serves the page that shows it.
 
-Installing takes about a minute. No training and no historical data are needed: the release ships the frozen model files, about 7 MB, which produce exactly the forecasts of the live system.
+Installing takes a few minutes; on Windows it is one double click or one line. No training and no historical data are needed: the release ships the frozen model files, about 7 MB, which produce exactly the forecasts of the live system.
 
 ## Requirements
 
 | | |
 | --- | --- |
 | System | Windows, Linux or macOS. The background service (`--service`) needs Windows or Linux with systemd; on macOS use `ops.serve` with your own process manager. |
-| Software | [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), which installs Python 3.12 and the packages by itself. Node.js is not needed. |
+| Software | On Windows with the setup program or the one line: none. From a git checkout: [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), which installs Python 3.12 and the packages by itself. Node.js is not needed. |
 | Resources | 1 CPU core, 1 GB RAM (a run peaks at about 600 MB), about 600 MB of disk for the installation (mostly Python packages). The archive grows by about 7 MB a day, mostly raw radar tracks kept for the live record. |
 | Network | Outbound HTTPS to the hosts below. Nothing listens on the network unless you choose `--host 0.0.0.0`. |
 
@@ -18,12 +18,41 @@ Installing takes about a minute. No training and no historical data are needed: 
 | `inaa.umwelthaus.org` | Flown direction from radar tracks; the published prognosis | about 5 an hour; up to 10 in the first hours, while it collects the last 36 h |
 | `single-runs-api.open-meteo.com`, `api.open-meteo.com`, `ensemble-api.open-meteo.com` | ECMWF IFS and DWD ICON forecasts as issued | 10–20 an hour |
 | `mesonet.agron.iastate.edu` | METAR EDDF, the observed wind | 1–2 an hour |
-| `github.com` | Downloading the model files, once | install only |
+| `github.com` | Downloading the model files, once (not with the Windows setup program, which has them inside) | install only |
 | `fonts.googleapis.com` | The web font, loaded by the viewer's browser. If it is blocked, the pages fall back to a system font. | per page view |
 
 Behind a company proxy, set `HTTPS_PROXY` for the account that runs the forecast. If the proxy inspects TLS, also set `UV_NATIVE_TLS=1` for the install and `REQUESTS_CA_BUNDLE` to your company's CA file for the forecast.
 
 ## Install
+
+### Windows
+
+There are two ways. Both need no administrator rights and no other software, and both give the same result.
+
+**A double click.** Download [FRA-Forecast-Setup.exe](https://github.com/jonassneu/fraalliance-hackmeck/releases/latest/download/FRA-Forecast-Setup.exe), open it, click Install and then Finish. Nothing is downloaded during the installation: Python, the packages and the model files are inside.
+
+Windows does not know who made this program, because it has no publisher's signature, which has to be bought. It shows "Windows protected your PC": click "More info", then "Run anyway". Where Smart App Control is on (Windows Security > App & browser control), or where a company allows signed programs only, Windows does not start it at all. Use the one line there.
+
+**One line.** Open PowerShell (Start menu, type "PowerShell"), paste this line and press Enter:
+
+```powershell
+irm https://raw.githubusercontent.com/jonassneu/fraalliance-hackmeck/main/install.ps1 | iex
+```
+
+It installs [uv](https://docs.astral.sh/uv/) if it is missing, downloads this release and the Python packages (about 500 MB on disk, a few minutes) and sets everything up. No warning appears. With Smart App Control on, Windows asks a Microsoft service about every program file that has no signature, as most Python packages have none. In our test on such a machine this way worked; Windows can still refuse single files, and the page then says which one.
+
+After either way:
+
+- The page opens in the browser. The first forecast appears on it by itself: after seconds as a rule, on a new computer after a few minutes. If it cannot be made, the page says why.
+- "FRA Forecast" on the desktop and in the Start menu opens the page again. Its address is `http://localhost:8080/`, or the next free port up to 8089 if another program has 8080.
+- The forecast runs in the background, without a window, whenever you are signed in to Windows, and starts with every sign-in. "Stop FRA Forecast" in the Start menu stops it until then.
+- Everything is in `%LOCALAPPDATA%\Programs\FRA Forecast`. The outputs listed under [What you get](#what-you-get) are in its `app` folder, the log is `app\data\service.log`.
+- To update, install the newer version the same way, over the old one. The forecasts and the record of the installation stay.
+- To remove it: Windows Settings > Apps > Installed apps > FRA Forecast > Uninstall. It asks whether the forecasts and the record should go too.
+
+For a machine that should forecast without anyone signed in, such as a server, install from a git checkout and use `install.cmd --service`, as described below.
+
+### From a git checkout
 
 **Windows**, in cmd or PowerShell. Install uv once, then open a new terminal:
 
@@ -32,7 +61,7 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 ```
 
 ```bat
-git clone --branch v2.2 https://github.com/jonassneu/fraalliance-hackmeck.git
+git clone --branch v2.3 https://github.com/jonassneu/fraalliance-hackmeck.git
 cd fraalliance-hackmeck
 .\install.cmd
 ```
@@ -40,7 +69,7 @@ cd fraalliance-hackmeck
 **Linux and macOS:**
 
 ```bash
-git clone --branch v2.2 https://github.com/jonassneu/fraalliance-hackmeck.git
+git clone --branch v2.3 https://github.com/jonassneu/fraalliance-hackmeck.git
 cd fraalliance-hackmeck
 ./install.sh
 ```
@@ -65,11 +94,13 @@ Test forecast with blend-v2 (live inputs; nothing is issued) ...
 
 If the test fails, the network access above is the usual cause. The very first test forecast on a new Windows machine took 5 minutes in our test and 7 seconds from then on; the installer waits up to 15 minutes.
 
-Without internet access to GitHub, download `fra-forecast-models-v2.0.tar.gz` from the [release page](https://github.com/jonassneu/fraalliance-hackmeck/releases/tag/v2.0) by other means, then run `./install.sh --bundle path/to/fra-forecast-models-v2.0.tar.gz` (Windows: `.\install.cmd --bundle ...`). The checksum is checked the same way. The model files of v2.2 are those of v2.0.
+Without internet access to GitHub, download `fra-forecast-models-v2.0.tar.gz` from the [release page](https://github.com/jonassneu/fraalliance-hackmeck/releases/tag/v2.0) by other means, then run `./install.sh --bundle path/to/fra-forecast-models-v2.0.tar.gz` (Windows: `.\install.cmd --bundle ...`). The checksum is checked the same way. The model files of v2.3 are those of v2.0.
+
+On a Windows that never got the Microsoft Visual C++ runtime, two of its libraries are missing that LightGBM needs. The installer copies them from scikit-learn, which ships both, and says so.
 
 ## Run
 
-Choose one of these.
+An installation made with the Windows setup program or the one line is already running. From a git checkout, choose one of these.
 
 **In a terminal**, to try it out, on any system:
 
@@ -110,7 +141,7 @@ Every hour at minute 30 the service does the following:
 4. scores all earlier forecasts against it;
 5. updates the alerts and rebuilds the pages.
 
-At minute 50 it tries again if the forecast of the hour is missing, for example because a weather service was down. Minute 30 is deliberate: the radar hour the forecast starts from is only completely published about 75–80 minutes after it ends.
+At minute 50 it tries again if the forecast of the hour is missing, for example because a weather service was down. Minute 30 is deliberate: the radar hour the forecast starts from is only completely published about 75–80 minutes after it ends. A service that starts and finds neither this hour's nor the last hour's forecast (a new installation, or the machine was off) does not wait for minute 30 and forecasts at once.
 
 ## What you get
 
@@ -138,6 +169,8 @@ Columns of the forecast CSV (one row per hour ahead, 1–48; all times UTC, the 
 | `model_sha256`, `retrieved_start_utc`, `retrieved_end_utc` | Model file used and when the inputs were fetched |
 
 ## Check, update, remove
+
+For an installation from a git checkout; for the Windows setup program and the one line see [Windows](#windows) above.
 
 On Linux:
 

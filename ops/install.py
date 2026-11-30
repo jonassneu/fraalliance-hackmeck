@@ -112,6 +112,28 @@ def unpack(bundle, force=False):
     return written, kept, conflicts
 
 
+RUNTIME_LIBS = ("vcomp140.dll", "msvcp140.dll")
+
+
+def windows_runtime(system=None):
+    """LightGBM's library for Windows needs two libraries of the Microsoft Visual C++ runtime. A Windows that never got
+    that runtime has neither, and the forecast stops with "Could not find module ... lib_lightgbm.dll (or one of its
+    dependencies)". scikit-learn ships both: where Windows has none, put copies next to LightGBM's library, the
+    first place Windows looks. Returns the names copied."""
+    from importlib.util import find_spec
+    system = Path(system) if system else Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+    lgb, skl = find_spec("lightgbm"), find_spec("sklearn")
+    if lgb is None or skl is None:
+        return []
+    src, dest = Path(skl.origin).parent / ".libs", Path(lgb.origin).parent / "bin"
+    copied = []
+    for name in RUNTIME_LIBS:
+        if dest.is_dir() and (src / name).exists() and not (dest / name).exists() and not (system / name).exists():
+            shutil.copyfile(src / name, dest / name)
+            copied.append(name)
+    return copied
+
+
 TEST_TIMEOUT_S = 900
 
 
@@ -290,6 +312,7 @@ def main(argv=None):
     ap.add_argument("--any-bundle", action="store_true", help="accept a bundle whose sha256 is not the pinned one")
     ap.add_argument("--force", action="store_true", help="replace installed files that differ from the bundle")
     ap.add_argument("--no-test", action="store_true", help="skip the test forecast")
+    ap.add_argument("--quiet", action="store_true", help="do not print how to start the service (for other installers)")
     ap.add_argument("--service", action="store_true", help="install and start the background service")
     ap.add_argument("--print", dest="show_only", action="store_true", help="with --service: print its definition only")
     ap.add_argument("--host", default="127.0.0.1", help="with --service: web server address (0.0.0.0 = network)")
@@ -320,6 +343,10 @@ def main(argv=None):
                 print(f"    {c}")
     reg = json.loads((DATA / "archive" / "variants.json").read_text())
     champ = next(v["name"] for v in reg["variants"] if v.get("role") == "champion" and v.get("enabled", True))
+    if os.name == "nt":
+        libs = windows_runtime()
+        if libs:
+            print(f"Microsoft runtime libraries this Windows does not have, copied from scikit-learn: {', '.join(libs)}")
     rebuild_page()
 
     if not a.no_test:
@@ -334,6 +361,8 @@ def main(argv=None):
     if a.service:
         print()
         return install_service(a.host, a.port)
+    if a.quiet:
+        return 0
     print("\nInstalled. Start the service (hourly forecast + the web page on http://localhost:8080/):")
     print("  uv run python -m ops.serve")
     print(f"or in the background:  {INSTALLER} --service")

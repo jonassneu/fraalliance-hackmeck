@@ -13,8 +13,11 @@ the next one:
     python -m ops.backup     only with --backup DIR: a copy of data/archive outside the installation
 
 At minute 50 it tries again if the forecast of the hour is still missing (a weather service down at :30). Started
-after minute 30, it runs at once if the current hour has no forecast yet. Why minute 30: the current direction is read from the last
-completely published radar hour [t-2h, t-1h), complete about 75-80 min after its end (ops/README.md).
+after minute 30, it runs at once if the current hour has no forecast yet. Started before minute 30 it waits for :30,
+unless the hour before has no forecast either (a new installation, or the machine was off): then it runs at once, so
+the page is not empty or hours old. Why minute 30: the current direction is read from the last completely published
+radar hour [t-2h, t-1h), complete about 75-80 min after its end (ops/README.md); a forecast made earlier in the hour
+may see that hour incomplete.
 
 The page in site/ (index.html) is served on http://HOST:PORT/, next to alerts.json for other systems. The default host
 127.0.0.1 serves this machine only; --host 0.0.0.0 serves the network.
@@ -68,6 +71,13 @@ def run_chain(backup=None, out=None):
             res[mod] = "timeout"
         log(f"{mod}: {res[mod]} ({time.monotonic() - t0:.0f} s)")
     return res
+
+
+def run_at_start(now, minute, issued=issued):
+    """Run the hourly steps right after the start? Yes if the current hour has no forecast and either its scheduled
+    minute has passed or the hour before has none either (a new installation, or the machine was off)."""
+    hour = now.replace(minute=0, second=0, microsecond=0)
+    return not issued(hour) and (now.minute >= minute or not issued(hour - timedelta(hours=1)))
 
 
 def next_event(now, minute, retry_minute=RETRY_MINUTE):
@@ -130,9 +140,8 @@ def main(argv=None):
         return 0 if res.get("fra.archive") == 0 else 1
     if not a.no_web:
         serve_web(a.host, a.port)
-    now = datetime.now(timezone.utc)
-    if now.minute >= a.minute and not issued(now.replace(minute=0, second=0, microsecond=0)):
-        log("no forecast for this hour yet: running now")   # before :30 the radar hour may still be incomplete
+    if run_at_start(datetime.now(timezone.utc), a.minute):
+        log("no forecast for this hour yet: running now")
         run_chain(a.backup, out)
     while True:
         t, kind = next_event(datetime.now(timezone.utc), a.minute)

@@ -46,10 +46,18 @@ The button next to the zoom puts the hours on the whole screen, for a phone held
 
 ## Set it up
 
-Windows, Linux or macOS with internet access, about a minute. The release ships the frozen model files, so no training and no historical data are needed.
+The release ships the frozen model files, so no training and no historical data are needed.
+
+**Windows:** download [FRA-Forecast-Setup.exe](https://github.com/jonassneu/fraalliance-hackmeck/releases/latest/download/FRA-Forecast-Setup.exe) and open it. It needs no administrator rights and no other software; afterwards "FRA Forecast" is on the desktop and the forecast runs in the background. If Windows does not let it start, paste one line into PowerShell instead:
+
+```powershell
+irm https://raw.githubusercontent.com/jonassneu/fraalliance-hackmeck/main/install.ps1 | iex
+```
+
+**Linux, macOS, or Windows from a git checkout:**
 
 ```bash
-git clone --branch v2.2 https://github.com/jonassneu/fraalliance-hackmeck.git
+git clone --branch v2.3 https://github.com/jonassneu/fraalliance-hackmeck.git
 cd fraalliance-hackmeck
 ./install.sh                         # on Windows: .\install.cmd    Python environment, model files, a test forecast
 uv run python -m ops.serve           # forecast every hour, the page on http://localhost:8080/

@@ -5,6 +5,11 @@
     python tests/check_install.py --loop      the long-running service fires its hourly steps on schedule
     python tests/check_install.py --updated   after the update steps of SETUP.md: the page shows this installation's
                                               newest forecast again, and the pages of the old site are not there
+    python tests/check_install.py --desktop   a Windows installation made by the setup program or install.ps1: the
+                                              hidden service runs, makes its first forecast at once and shows it;
+                                              stop and start work
+    ... --root DIR                            check the installation in DIR instead of this checkout (run it with
+                                              that installation's Python)
 """
 
 import csv
@@ -44,7 +49,13 @@ def check_forecast():
 def check_run_log():
     last = json.loads((ARCHIVE / "runs.jsonl").read_text(encoding="utf-8").splitlines()[-1])
     print(f"run log: issue hour {last['issue_utc']}, failed steps: {last['failed'] or 'none'}")
-    return [s for s in last["failed"] if not s.startswith("om_")]   # weather snapshots: time-outs on shared machines
+    failed = [s for s in last["failed"] if not s.startswith("om_")]   # weather snapshots: time-outs on shared machines
+    # the published prognosis has no periods for some hours after midnight UTC (seen from 00:00 to 05:00 and later); the
+    # forecast is issued without it then
+    if "without periods" in str((last.get("steps") or {}).get("prognosis", {}).get("error", "")):
+        failed.remove("prognosis")
+        print("  (the published prognosis has no periods at this time of day)")
+    return failed
 
 
 def check_page_text():
@@ -113,8 +124,70 @@ def check_loop():
         server.kill()
 
 
+def background(action):
+    r = subprocess.run([sys.executable, "-m", "ops.background", action], cwd=ROOT, capture_output=True, text=True,
+                       timeout=300)
+    if r.returncode:
+        fail(f"ops.background {action}: exit code {r.returncode}\n{r.stdout}{r.stderr}")
+    return r.stdout
+
+
+def check_desktop(wait_min=25):
+    status = lambda: json.loads(background("status"))
+    st = status()
+    print(f"service: {st}")
+    if not st["running"] or not st["port"]:
+        fail("the installer did not leave the service running")
+    port, t0 = st["port"], time.monotonic()
+    first = requests.get(f"http://127.0.0.1:{port}/", timeout=10)
+    waiting = "fra-first-forecast" in first.text
+    print(f"/: {first.status_code}, {'the page of a new installation' if waiting else 'a forecast'}")
+    log = ROOT / "data" / "service.log"
+    seen = None
+    while True:   # the first hourly run: the page shows the forecast early, the run log comes at its end
+        text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+        page = requests.get(f"http://127.0.0.1:{port}/", timeout=10).text
+        if seen is None and "fra-first-forecast" not in page and '"issue":"' in page:
+            seen = time.monotonic() - t0
+            print(f"the page shows a forecast after {seen:.0f} s")
+        if seen is not None and (ARCHIVE / "runs.jsonl").exists() and "fra.alerts:" in text:
+            break
+        if time.monotonic() - t0 > wait_min * 60:
+            fail(f"no forecast on the page and no finished run within {wait_min} min; log:\n{text[-3000:]}")
+        time.sleep(3)
+    print(f"first hourly run finished after {time.monotonic() - t0:.0f} s")
+    check_forecast()
+    failed = check_run_log()
+    check_page_text()
+    check_pages(port, 30)
+    background("stop")
+    st = status()
+    try:
+        requests.get(f"http://127.0.0.1:{port}/", timeout=3)
+        answers = True
+    except requests.RequestException:
+        answers = False
+    if st["running"] or answers:
+        fail(f"still running after stop: {st}, page answers: {answers}")
+    print("stop: nothing runs, the port is closed")
+    background("start")
+    st = status()
+    if not st["running"] or st["port"] != port:
+        fail(f"after start: {st} (expected port {port})")
+    check_pages(port, 60)
+    print(f"start: running again on port {port}")
+    if failed:
+        fail(f"steps of the hourly run failed: {failed}")
+
+
 def main():
+    global ROOT, ARCHIVE
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if "--root" in sys.argv:
+        ROOT = Path(sys.argv[sys.argv.index("--root") + 1]).resolve()
+        ARCHIVE = ROOT / "data" / "archive"
+    if "--desktop" in sys.argv:
+        return check_desktop()
     if "--loop" in sys.argv:
         check_loop()
         return
