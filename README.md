@@ -4,7 +4,7 @@
 
 Frankfurt Airport's operating direction, forecast 48 hours ahead and issued every hour. Built in about 6 hours at the FraAlliance challenge (AI Week Frankfurt, 30 Oct 2026) and improved since.
 
-**Live: [fra.130-61-13-205.sslip.io](https://fra.130-61-13-205.sslip.io)**, a new forecast every hour.
+**Live: [fra-forecast.de](https://fra-forecast.de)**, a new forecast every hour.
 
 > [!NOTE]
 > This is the improved version. The hackathon submission is the [v1.0-hackathon release](https://github.com/jonassneu/fraalliance-hackmeck/releases/tag/v1.0-hackathon) and stays unchanged in [`submission/`](submission/).
@@ -42,7 +42,7 @@ One page says in plain words what people ask first: which way planes fly now, wh
   <img src="assets/screenshots/start-full.png" alt="The hours in full screen on a phone held on its side, in dark colours: each lane's name and value on the left, the 48 hours across the whole width, Monday 17:00 to 18:00 picked: West, 73 % sure" width="100%">
 </p>
 
-The button next to the zoom puts the hours on the whole screen, for a phone held on its side or a wall display; there a new forecast is drawn in place every hour. The page is rebuilt every hour from the newest forecast and is online at [fra.130-61-13-205.sslip.io](https://fra.130-61-13-205.sslip.io). `node web/check.mjs` loads it on eight screen sizes, light and dark, and checks layout and behaviour. The hackathon version runs offline: open [`submission/dashboard.html`](submission/dashboard.html).
+The button next to the zoom puts the hours on the whole screen, for a phone held on its side or a wall display; there a new forecast is drawn in place every hour. The page is rebuilt every hour from the newest forecast and is online at [fra-forecast.de](https://fra-forecast.de). `node web/check.mjs` loads it on eight screen sizes, light and dark, and checks layout and behaviour. The hackathon version runs offline: open [`submission/dashboard.html`](submission/dashboard.html).
 
 ## Set it up
 
